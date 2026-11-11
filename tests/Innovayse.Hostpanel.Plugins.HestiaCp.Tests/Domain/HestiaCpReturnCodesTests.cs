@@ -44,7 +44,7 @@ public sealed class HestiaCpReturnCodesTests
     [Fact]
     public void TryParse_NumberWithWhiteSpace_ReadsTheCode()
     {
-        Assert.Equal(HestiaCpReturnCode.NotExist, HestiaCpReturnCodes.TryParse(" 3\n"));
+        Assert.Equal(HestiaCpReturnCode.NotExist, HestiaCpReturnCodes.TryParse(" 3\n")?.Code);
     }
 
     /// <summary>
@@ -137,6 +137,7 @@ public sealed class HestiaCpReturnCodesTests
     {
         var reading = HestiaCpReturnCodes.TryParse("99");
 
-        Assert.Equal((HestiaCpReturnCode.Unrecognized, 99), reading);
+        Assert.Equal(HestiaCpReturnCode.Unrecognized, reading?.Code);
+        Assert.Equal(99, reading?.Number);
     }
 }
