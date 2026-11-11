@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+    <RollForward>Major</RollForward>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio">
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+      <PrivateAssets>all</PrivateAssets>
+    </PackageReference>
+    <!-- The plugin excludes the SDK's runtime assets (the host provides them); the tests run without a host, so they need
+         their own copy. -->
+    <PackageReference Include="Hostpanel.Sdk" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Innovayse.Hostpanel.Plugins.HestiaCp\Innovayse.Hostpanel.Plugins.HestiaCp.csproj" />
+    <!-- plugin.json is copied to the test output by the project reference above: the manifest tests read that copy. -->
+  </ItemGroup>
+</Project>

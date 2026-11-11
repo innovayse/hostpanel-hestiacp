@@ -1,0 +1,121 @@
+using Hostpanel.Sdk.Plugins.Provisioning;
+using Innovayse.Hostpanel.Plugins.HestiaCp.Domain;
+using Innovayse.Hostpanel.Plugins.HestiaCp.Domain.Enums;
+
+namespace Innovayse.Hostpanel.Plugins.HestiaCp.Application.Interfaces;
+
+/// <summary>
+/// The commands the plugin runs on a HestiaCP server. Every call names the server it is for and carries no state
+/// between calls. A command the panel refuses for an input or a state is a <see cref="HestiaCpReturnCode"/> (see
+/// <see cref="HestiaCpReturnCodes.IsOutcome"/>), never an exception; an exception means the outcome is unknown (the
+/// panel could not be reached, was busy or broken, or did not answer as HestiaCP) or the host saved a server setting
+/// the panel does not accept (a missing or rejected key, a disabled API).
+/// </summary>
+public interface IHestiaCpApi
+{
+    /// <summary>Creates a user (<c>v-add-user</c>).</summary>
+    /// <param name="server">The server to run the command on.</param>
+    /// <param name="userName">The user name of the new account.</param>
+    /// <param name="password">The initial password. Secret.</param>
+    /// <param name="email">The contact e-mail address.</param>
+    /// <param name="package">The name of the package to create the user on.</param>
+    /// <param name="displayName">
+    /// The client's name for the panel's contact field, or <see langword="null"/> to send none.
+    /// </param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>The return code.</returns>
+    Task<HestiaCpReturnCode> AddUserAsync(
+        PanelServerConnection server,
+        string userName,
+        string password,
+        string email,
+        string package,
+        string? displayName,
+        CancellationToken ct);
+
+    /// <summary>Adds a web domain to a user (<c>v-add-domain</c>).</summary>
+    /// <param name="server">The server to run the command on.</param>
+    /// <param name="userName">The owner of the domain.</param>
+    /// <param name="domain">The domain name.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>The return code.</returns>
+    Task<HestiaCpReturnCode> AddWebDomainAsync(
+        PanelServerConnection server, string userName, string domain, CancellationToken ct);
+
+    /// <summary>Suspends a user (<c>v-suspend-user</c>).</summary>
+    /// <param name="server">The server to run the command on.</param>
+    /// <param name="userName">The user to suspend.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>The return code.</returns>
+    Task<HestiaCpReturnCode> SuspendUserAsync(PanelServerConnection server, string userName, CancellationToken ct);
+
+    /// <summary>Re-activates a user (<c>v-unsuspend-user</c>).</summary>
+    /// <param name="server">The server to run the command on.</param>
+    /// <param name="userName">The user to re-activate.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>The return code.</returns>
+    Task<HestiaCpReturnCode> UnsuspendUserAsync(PanelServerConnection server, string userName, CancellationToken ct);
+
+    /// <summary>Deletes a user and its data (<c>v-delete-user</c>).</summary>
+    /// <param name="server">The server to run the command on.</param>
+    /// <param name="userName">The user to delete.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>The return code.</returns>
+    Task<HestiaCpReturnCode> DeleteUserAsync(PanelServerConnection server, string userName, CancellationToken ct);
+
+    /// <summary>Moves a user to another package (<c>v-change-user-package</c>).</summary>
+    /// <param name="server">The server to run the command on.</param>
+    /// <param name="userName">The user to move.</param>
+    /// <param name="package">The name of the new package.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>The return code.</returns>
+    Task<HestiaCpReturnCode> ChangePackageAsync(
+        PanelServerConnection server, string userName, string package, CancellationToken ct);
+
+    /// <summary>Sets the password of a user (<c>v-change-user-password</c>).</summary>
+    /// <param name="server">The server to run the command on.</param>
+    /// <param name="userName">The user whose password changes.</param>
+    /// <param name="password">The new password. Secret.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>The return code.</returns>
+    Task<HestiaCpReturnCode> ChangePasswordAsync(
+        PanelServerConnection server, string userName, string password, CancellationToken ct);
+
+    /// <summary>Reads one user (<c>v-list-user</c>).</summary>
+    /// <param name="server">The server to run the command on.</param>
+    /// <param name="userName">The user to read.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>
+    /// The user, or the return code that says why there is none
+    /// (<see cref="HestiaCpReturnCode.NotExist"/> for an unknown user).
+    /// </returns>
+    Task<HestiaCpReply<HestiaCpUser>> GetUserAsync(PanelServerConnection server, string userName, CancellationToken ct);
+
+    /// <summary>Reads every user of the server (<c>v-list-users</c>), administrators included.</summary>
+    /// <param name="server">The server to run the command on.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>The users, or the return code that says why there are none.</returns>
+    Task<HestiaCpReply<IReadOnlyList<HestiaCpUser>>> ListUsersAsync(PanelServerConnection server, CancellationToken ct);
+
+    /// <summary>Reads the web domains of a user (<c>v-list-web-domains</c>).</summary>
+    /// <param name="server">The server to run the command on.</param>
+    /// <param name="userName">The owner of the domains.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>The domain names, or the return code that says why there are none.</returns>
+    Task<HestiaCpReply<IReadOnlyList<string>>> ListWebDomainsAsync(
+        PanelServerConnection server, string userName, CancellationToken ct);
+
+    /// <summary>Reads the names of the packages the server has (<c>v-list-user-packages</c>).</summary>
+    /// <param name="server">The server to run the command on.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>The package names, or the return code that says why there are none.</returns>
+    Task<HestiaCpReply<IReadOnlyList<string>>> ListPackagesAsync(PanelServerConnection server, CancellationToken ct);
+
+    /// <summary>Reads the panel's version (<c>v-list-sys-config</c>).</summary>
+    /// <param name="server">The server to run the command on.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>
+    /// The version, an empty string when the panel does not say, or the return code that says why there is none.
+    /// </returns>
+    Task<HestiaCpReply<string>> GetVersionAsync(PanelServerConnection server, CancellationToken ct);
+}

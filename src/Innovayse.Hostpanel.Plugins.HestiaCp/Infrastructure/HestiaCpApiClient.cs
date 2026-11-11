@@ -1,0 +1,363 @@
+using System.Net;
+using System.Text.Json;
+using Hostpanel.Sdk.Plugins.Provisioning;
+using Innovayse.Hostpanel.Plugins.HestiaCp.Application.Interfaces;
+using Innovayse.Hostpanel.Plugins.HestiaCp.Domain;
+using Innovayse.Hostpanel.Plugins.HestiaCp.Domain.Enums;
+using Innovayse.Hostpanel.Plugins.HestiaCp.Domain.Exceptions;
+using Innovayse.Hostpanel.Plugins.HestiaCp.Infrastructure.Dtos;
+using Innovayse.Hostpanel.Plugins.HestiaCp.Infrastructure.Enums;
+using Innovayse.Hostpanel.Plugins.HestiaCp.Infrastructure.Exceptions;
+
+namespace Innovayse.Hostpanel.Plugins.HestiaCp.Infrastructure;
+
+/// <summary>
+/// Talks to the HestiaCP API: one form POST to <c>/api/</c> per command, authenticated by the access key in the
+/// <c>hash</c> field. Every request is built on a client from the host's transport and is sent once; the transport
+/// never repeats a request, and neither does this class.
+/// </summary>
+/// <remarks>
+/// A command that returns nothing is sent with <c>returncode=yes</c>, so the answer is the return code alone. A list
+/// command is sent without it, so the answer is the JSON; a body that is not JSON means the command failed, and the
+/// same command is then asked again for its return code (a read, so repeating it is safe).
+/// </remarks>
+internal sealed class HestiaCpApiClient : IHestiaCpApi
+{
+    /// <summary>The form field that carries the access key.</summary>
+    private const string HashField = "hash";
+
+    /// <summary>The form field that asks for the return code only.</summary>
+    private const string ReturnCodeField = "returncode";
+
+    /// <summary>The value of <see cref="ReturnCodeField"/> that switches it on.</summary>
+    private const string ReturnCodeYes = "yes";
+
+    /// <summary>The form field that carries the command name.</summary>
+    private const string CommandField = "cmd";
+
+    /// <summary>The prefix of the numbered argument fields, <c>arg1</c>, <c>arg2</c> and so on.</summary>
+    private const string ArgumentFieldPrefix = "arg";
+
+    /// <summary>
+    /// The most bytes of one answer the client reads: 16 MiB, far above a listing of thousands of users, so a server
+    /// that streams on cannot fill memory.
+    /// </summary>
+    internal const long MaxResponseBytes = 16L * 1024 * 1024;
+
+    /// <summary>The host's transport, the only source of HTTP clients.</summary>
+    private readonly IPanelTransport _transport;
+
+    /// <summary>Initializes the client.</summary>
+    /// <param name="transport">The host's transport, the only source of HTTP clients.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="transport"/> is <see langword="null"/>.</exception>
+    public HestiaCpApiClient(IPanelTransport transport)
+    {
+        ArgumentNullException.ThrowIfNull(transport);
+        _transport = transport;
+    }
+
+    /// <inheritdoc/>
+    public Task<HestiaCpReturnCode> AddUserAsync(
+        PanelServerConnection server,
+        string userName,
+        string password,
+        string email,
+        string package,
+        string? displayName,
+        CancellationToken ct)
+    {
+        var arguments = new List<string> { userName, password, email, package };
+        if (!string.IsNullOrWhiteSpace(displayName))
+        {
+            arguments.Add(displayName);
+        }
+
+        return RunAsync(server, HestiaCpCommand.AddUser, arguments, ct);
+    }
+
+    /// <inheritdoc/>
+    public Task<HestiaCpReturnCode> AddWebDomainAsync(
+        PanelServerConnection server, string userName, string domain, CancellationToken ct)
+    {
+        return RunAsync(server, HestiaCpCommand.AddDomain, [userName, domain], ct);
+    }
+
+    /// <inheritdoc/>
+    public Task<HestiaCpReturnCode> SuspendUserAsync(
+        PanelServerConnection server, string userName, CancellationToken ct)
+    {
+        return RunAsync(server, HestiaCpCommand.SuspendUser, [userName], ct);
+    }
+
+    /// <inheritdoc/>
+    public Task<HestiaCpReturnCode> UnsuspendUserAsync(
+        PanelServerConnection server, string userName, CancellationToken ct)
+    {
+        return RunAsync(server, HestiaCpCommand.UnsuspendUser, [userName], ct);
+    }
+
+    /// <inheritdoc/>
+    public Task<HestiaCpReturnCode> DeleteUserAsync(PanelServerConnection server, string userName, CancellationToken ct)
+    {
+        return RunAsync(server, HestiaCpCommand.DeleteUser, [userName], ct);
+    }
+
+    /// <inheritdoc/>
+    public Task<HestiaCpReturnCode> ChangePackageAsync(
+        PanelServerConnection server, string userName, string package, CancellationToken ct)
+    {
+        return RunAsync(server, HestiaCpCommand.ChangeUserPackage, [userName, package], ct);
+    }
+
+    /// <inheritdoc/>
+    public Task<HestiaCpReturnCode> ChangePasswordAsync(
+        PanelServerConnection server, string userName, string password, CancellationToken ct)
+    {
+        return RunAsync(server, HestiaCpCommand.ChangeUserPassword, [userName, password], ct);
+    }
+
+    /// <inheritdoc/>
+    public async Task<HestiaCpReply<HestiaCpUser>> GetUserAsync(
+        PanelServerConnection server, string userName, CancellationToken ct)
+    {
+        var reply = await QueryAsync<Dictionary<string, HestiaCpUserWire?>>(
+            server, HestiaCpCommand.ListUser, [userName, HestiaCpCommandNames.JsonFormat], ct);
+        if (!reply.TryGet(out var users))
+        {
+            return HestiaCpReply<HestiaCpUser>.Failure(reply.Code);
+        }
+
+        // The object is keyed by the user name, and a single user was asked for.
+        var entry = users.FirstOrDefault();
+        return entry.Value is null
+            ? throw new HestiaCpProtocolException("The user listing held no user.")
+            : HestiaCpReply<HestiaCpUser>.Success(HestiaCpUserMapper.ToUser(entry.Key, entry.Value));
+    }
+
+    /// <inheritdoc/>
+    public async Task<HestiaCpReply<IReadOnlyList<HestiaCpUser>>> ListUsersAsync(
+        PanelServerConnection server, CancellationToken ct)
+    {
+        var reply = await QueryAsync<Dictionary<string, HestiaCpUserWire?>>(
+            server, HestiaCpCommand.ListUsers, [HestiaCpCommandNames.JsonFormat], ct);
+        if (!reply.TryGet(out var entries))
+        {
+            return HestiaCpReply<IReadOnlyList<HestiaCpUser>>.Failure(reply.Code);
+        }
+
+        IReadOnlyList<HestiaCpUser> users = entries
+            .Select(entry => entry.Value is null
+                ? throw new HestiaCpProtocolException("The user listing held an empty user.")
+                : HestiaCpUserMapper.ToUser(entry.Key, entry.Value))
+            .ToList();
+        return HestiaCpReply<IReadOnlyList<HestiaCpUser>>.Success(users);
+    }
+
+    /// <inheritdoc/>
+    public async Task<HestiaCpReply<IReadOnlyList<string>>> ListWebDomainsAsync(
+        PanelServerConnection server, string userName, CancellationToken ct)
+    {
+        var reply = await QueryAsync<Dictionary<string, JsonElement>>(
+            server, HestiaCpCommand.ListWebDomains, [userName, HestiaCpCommandNames.JsonFormat], ct);
+        return KeysOf(reply);
+    }
+
+    /// <inheritdoc/>
+    public async Task<HestiaCpReply<IReadOnlyList<string>>> ListPackagesAsync(
+        PanelServerConnection server, CancellationToken ct)
+    {
+        var reply = await QueryAsync<Dictionary<string, JsonElement>>(
+            server, HestiaCpCommand.ListUserPackages, [HestiaCpCommandNames.JsonFormat], ct);
+        return KeysOf(reply);
+    }
+
+    /// <inheritdoc/>
+    public async Task<HestiaCpReply<string>> GetVersionAsync(PanelServerConnection server, CancellationToken ct)
+    {
+        var reply = await QueryAsync<Dictionary<string, HestiaCpSysConfigWire?>>(
+            server, HestiaCpCommand.ListSysConfig, [HestiaCpCommandNames.JsonFormat], ct);
+        if (!reply.TryGet(out var configs))
+        {
+            return HestiaCpReply<string>.Failure(reply.Code);
+        }
+
+        var version = configs.Values
+            .Select(config => config?.Version)
+            .FirstOrDefault(value => !string.IsNullOrWhiteSpace(value));
+        return HestiaCpReply<string>.Success(version ?? string.Empty);
+    }
+
+    /// <summary>
+    /// Keeps the names of an object whose members are the things listed, as <c>v-list-web-domains</c> prints domains.
+    /// </summary>
+    /// <param name="reply">The parsed answer.</param>
+    /// <returns>The member names in the order the panel printed them, or the failing return code.</returns>
+    private static HestiaCpReply<IReadOnlyList<string>> KeysOf(HestiaCpReply<Dictionary<string, JsonElement>> reply)
+    {
+        return reply.TryGet(out var members)
+            ? HestiaCpReply<IReadOnlyList<string>>.Success(members.Keys.ToList())
+            : HestiaCpReply<IReadOnlyList<string>>.Failure(reply.Code);
+    }
+
+    /// <summary>Runs a command that returns nothing but its return code.</summary>
+    /// <param name="server">The server to run the command on.</param>
+    /// <param name="command">The command.</param>
+    /// <param name="arguments">The arguments in order, secrets included.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>
+    /// The return code, which is an outcome of the command (see <see cref="HestiaCpReturnCodes.IsOutcome"/>).
+    /// </returns>
+    /// <exception cref="HestiaCpAccessRejectedException">The panel does not let the saved key in.</exception>
+    /// <exception cref="HestiaCpProtocolException">
+    /// The server answered an HTTP error, something that is not a number, or a return code that is not an outcome.
+    /// </exception>
+    /// <exception cref="HestiaCpServerSettingException">The saved host or port cannot name a panel.</exception>
+    private async Task<HestiaCpReturnCode> RunAsync(
+        PanelServerConnection server, HestiaCpCommand command, IReadOnlyList<string> arguments, CancellationToken ct)
+    {
+        var body = await SendAsync(server, command, arguments, returnCodeOnly: true, ct);
+        var reading = HestiaCpReturnCodes.TryParse(body)
+            ?? throw new HestiaCpProtocolException(
+                $"The answer to {HestiaCpCommandNames.For(command)} is not a HestiaCP return code.");
+        return Classify(command, reading.Code, reading.Number);
+    }
+
+    /// <summary>Runs a list command and reads its JSON.</summary>
+    /// <typeparam name="T">The shape of the JSON.</typeparam>
+    /// <param name="server">The server to run the command on.</param>
+    /// <param name="command">The command.</param>
+    /// <param name="arguments">The arguments in order; the last one asks for JSON.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>The parsed answer, or the return code the command failed with.</returns>
+    /// <exception cref="HestiaCpAccessRejectedException">The panel does not let the saved key in.</exception>
+    /// <exception cref="HestiaCpProtocolException">
+    /// The server answered an HTTP error, or a body that is neither the JSON nor a failing return
+    /// code that is an outcome.
+    /// </exception>
+    /// <exception cref="HestiaCpServerSettingException">The saved host or port cannot name a panel.</exception>
+    private async Task<HestiaCpReply<T>> QueryAsync<T>(
+        PanelServerConnection server, HestiaCpCommand command, IReadOnlyList<string> arguments, CancellationToken ct)
+        where T : class
+    {
+        var body = await SendAsync(server, command, arguments, returnCodeOnly: false, ct);
+        var value = TryRead<T>(body);
+        if (value is not null)
+        {
+            return HestiaCpReply<T>.Success(value);
+        }
+
+        // Not JSON: the command failed, and a failed list command prints no code of its own. Ask the same read again
+        // for the code.
+        var code = await RunAsync(server, command, arguments, ct);
+        return code == HestiaCpReturnCode.Ok
+            ? throw new HestiaCpProtocolException(
+                $"The answer to {HestiaCpCommandNames.For(command)} is not the JSON that was asked for.")
+            : HestiaCpReply<T>.Failure(code);
+    }
+
+    /// <summary>Lets a return code through when it is an outcome of the command, and raises it otherwise.</summary>
+    /// <param name="command">The command that was sent.</param>
+    /// <param name="code">The return code the panel answered.</param>
+    /// <param name="number">The return code as the panel printed it: a number of at most ten digits.</param>
+    /// <returns><paramref name="code"/>, when it is an outcome.</returns>
+    /// <exception cref="HestiaCpAccessRejectedException">
+    /// The API is disabled, or the panel refuses this address or key.
+    /// </exception>
+    /// <exception cref="HestiaCpProtocolException">
+    /// The code says nothing about the account: the server is busy or broken, or the number is not documented.
+    /// </exception>
+    private static HestiaCpReturnCode Classify(HestiaCpCommand command, HestiaCpReturnCode code, int number)
+    {
+        if (HestiaCpReturnCodes.IsOutcome(code))
+        {
+            return code;
+        }
+
+        var commandName = HestiaCpCommandNames.For(command);
+        var message = $"{commandName} was answered with return code {number}, which is not an outcome for an account.";
+        throw HestiaCpReturnCodes.IsAccessRejected(code)
+            ? new HestiaCpAccessRejectedException(message)
+            : new HestiaCpProtocolException(message);
+    }
+
+    /// <summary>Reads a body as JSON of a given shape.</summary>
+    /// <typeparam name="T">The shape of the JSON.</typeparam>
+    /// <param name="body">The answer body.</param>
+    /// <returns>The value, or <see langword="null"/> when the body is not JSON of that shape.</returns>
+    private static T? TryRead<T>(string body)
+        where T : class
+    {
+        try
+        {
+            return JsonSerializer.Deserialize<T>(body);
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>Sends one command.</summary>
+    /// <param name="server">The server to send it to.</param>
+    /// <param name="command">The command.</param>
+    /// <param name="arguments">The arguments in order.</param>
+    /// <param name="returnCodeOnly">Whether to ask for the return code instead of the command output.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>The body of the answer; it is read, never logged or put in an exception.</returns>
+    /// <exception cref="HestiaCpAccessRejectedException">
+    /// No usable key is saved (none, or one with a control character), in which case no request is made, or the server
+    /// answered HTTP 401 or 403.
+    /// </exception>
+    /// <exception cref="HestiaCpProtocolException">
+    /// The server answered another HTTP error, which is not an answer of the HestiaCP API.
+    /// </exception>
+    /// <exception cref="HttpRequestException">The answer is larger than <see cref="MaxResponseBytes"/>.</exception>
+    /// <exception cref="HestiaCpServerSettingException">The saved host or port cannot name a panel.</exception>
+    private async Task<string> SendAsync(
+        PanelServerConnection server,
+        HestiaCpCommand command,
+        IReadOnlyList<string> arguments,
+        bool returnCodeOnly,
+        CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(server.AccessHash) || !HestiaCpArgument.IsSendable(server.AccessHash))
+        {
+            throw new HestiaCpAccessRejectedException("The server has no usable access key saved.");
+        }
+
+        var fields = new List<KeyValuePair<string, string>>
+        {
+            new(HashField, server.AccessHash),
+            new(CommandField, HestiaCpCommandNames.For(command)),
+        };
+        if (returnCodeOnly)
+        {
+            fields.Add(new KeyValuePair<string, string>(ReturnCodeField, ReturnCodeYes));
+        }
+
+        for (var index = 0; index < arguments.Count; index++)
+        {
+            fields.Add(new KeyValuePair<string, string>(ArgumentFieldPrefix + (index + 1), arguments[index]));
+        }
+
+        // The fields go in the body, never the address: a password or a key in a query string would reach logs.
+        using var request = new HttpRequestMessage(
+            HttpMethod.Post, HestiaCpAddress.ApiUri(server.Hostname, server.Port, server.UseSsl))
+        {
+            Content = new FormUrlEncodedContent(fields),
+        };
+        using var client = _transport.CreateClient();
+        client.MaxResponseContentBufferSize = MaxResponseBytes;
+        using var response = await client.SendAsync(request, ct);
+        if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
+        {
+            throw new HestiaCpAccessRejectedException(
+                $"{HestiaCpCommandNames.For(command)} was refused with HTTP {(int)response.StatusCode}.");
+        }
+
+        return response.IsSuccessStatusCode
+            ? await response.Content.ReadAsStringAsync(ct)
+            : throw new HestiaCpProtocolException(
+                $"{HestiaCpCommandNames.For(command)} was answered with HTTP {(int)response.StatusCode}.");
+    }
+}
