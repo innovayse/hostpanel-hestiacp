@@ -188,16 +188,7 @@ public class HestiaCpCreateAccountTests
     public async Task CreateAccount_ControlCharacterInUserNameOrPassword_RefusesWithoutARequest()
     {
         var badName = await _harness.Plugin.CreateAccountAsync(_harness.CreateContext(username: "ac\nme"), CancellationToken.None);
-        var badPassword = await _harness.Plugin.CreateAccountAsync(
-            new PanelCreateAccountContext(
-                _harness.Server,
-                new PanelService(7, null),
-                new PanelClientRef("client-1", "owner@client.example.test", "Acme Owner"),
-                new PanelPackage("default"),
-                "acme.example.test",
-                "acme",
-                "bad\tpass"),
-            CancellationToken.None);
+        var badPassword = await _harness.Plugin.CreateAccountAsync(_harness.CreateContext(password: "bad\tpass"), CancellationToken.None);
 
         Assert.Equal(PanelRefusalReason.UsernameInvalid, badName.Reason);
         Assert.Equal(PanelRefusalReason.PasswordRejected, badPassword.Reason);

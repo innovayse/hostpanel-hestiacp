@@ -59,12 +59,14 @@ internal sealed class PluginHarness
     /// <param name="package">The package name.</param>
     /// <param name="domain">The primary domain.</param>
     /// <param name="email">The client's e-mail address, or <see langword="null"/> when the host has none.</param>
+    /// <param name="password">The password the host chose.</param>
     /// <returns>The context.</returns>
     public PanelCreateAccountContext CreateContext(
         string username = "acme",
         string package = "default",
         string domain = "acme.example.test",
-        string? email = "owner@client.example.test")
+        string? email = "owner@client.example.test",
+        string password = Password)
     {
         return new PanelCreateAccountContext(
             Server,
@@ -73,6 +75,6 @@ internal sealed class PluginHarness
             new PanelPackage(package),
             domain,
             username,
-            Password);
+            password);
     }
 }
