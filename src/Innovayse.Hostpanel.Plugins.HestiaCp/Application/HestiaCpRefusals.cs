@@ -1,5 +1,4 @@
 using Hostpanel.Sdk.Plugins.Enums;
-using Innovayse.Hostpanel.Plugins.HestiaCp.Domain;
 using Innovayse.Hostpanel.Plugins.HestiaCp.Domain.Enums;
 
 namespace Innovayse.Hostpanel.Plugins.HestiaCp.Application;
