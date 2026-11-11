@@ -1,5 +1,6 @@
 using System.Net;
 using Hostpanel.Sdk.Plugins.Provisioning;
+using Innovayse.Hostpanel.Plugins.HestiaCp.Domain;
 using Innovayse.Hostpanel.Plugins.HestiaCp.Domain.Enums;
 using Innovayse.Hostpanel.Plugins.HestiaCp.Infrastructure;
 using Innovayse.Hostpanel.Plugins.HestiaCp.Infrastructure.Exceptions;
@@ -75,15 +76,16 @@ public class HestiaCpApiClientTests
         var reply = await _client.ListUsersAsync(_server, CancellationToken.None);
 
         Assert.Equal(HestiaCpReturnCode.Ok, reply.Code);
-        var acme = Assert.Single(reply.Value!, candidate => candidate.Name == "acme");
+        var users = Got(reply);
+        var acme = Assert.Single(users, candidate => candidate.Name == "acme");
         Assert.Equal("premium", acme.Package);
         Assert.True(acme.IsSuspended);
         Assert.False(acme.IsAdministrator);
-        Assert.Equal(2L * 1048576, acme.DiskUsedBytes);
-        Assert.Equal(1024L * 1048576, acme.DiskLimitBytes);
-        Assert.Equal(3L * 1048576, acme.BandwidthUsedBytes);
+        Assert.Equal(2L * HestiaCpQuantity.BytesPerMegabyte, acme.DiskUsedBytes);
+        Assert.Equal(1024L * HestiaCpQuantity.BytesPerMegabyte, acme.DiskLimitBytes);
+        Assert.Equal(3L * HestiaCpQuantity.BytesPerMegabyte, acme.BandwidthUsedBytes);
         Assert.Null(acme.BandwidthLimitBytes);
-        Assert.Contains(reply.Value!, candidate => candidate.Name == FakeHestiaPanel.AdministratorName && candidate.IsAdministrator);
+        Assert.Contains(users, candidate => candidate.Name == FakeHestiaPanel.AdministratorName && candidate.IsAdministrator);
     }
 
     /// <summary>A user the panel does not hold is a NotExist code, read by asking the same command for its code.</summary>
@@ -93,7 +95,7 @@ public class HestiaCpApiClientTests
         var reply = await _client.GetUserAsync(_server, "ghost", CancellationToken.None);
 
         Assert.Equal(HestiaCpReturnCode.NotExist, reply.Code);
-        Assert.Null(reply.Value);
+        Assert.False(reply.TryGet(out _));
         Assert.Equal(new[] { false, true }, _panel.Commands.Select(command => command.ReturnCodeOnly).ToArray());
     }
 
@@ -106,8 +108,8 @@ public class HestiaCpApiClientTests
         var domains = await _client.ListWebDomainsAsync(_server, "acme", CancellationToken.None);
         var packages = await _client.ListPackagesAsync(_server, CancellationToken.None);
 
-        Assert.Equal(new[] { "acme.example.test" }, domains.Value);
-        Assert.Equal(new[] { "default", "premium" }, packages.Value!.OrderBy(name => name, StringComparer.Ordinal).ToArray());
+        Assert.Equal(new[] { "acme.example.test" }, Got(domains));
+        Assert.Equal(new[] { "default", "premium" }, Got(packages).OrderBy(name => name, StringComparer.Ordinal).ToArray());
     }
 
     /// <summary>The version is read from the panel configuration.</summary>
@@ -117,27 +119,104 @@ public class HestiaCpApiClientTests
         var reply = await _client.GetVersionAsync(_server, CancellationToken.None);
 
         Assert.Equal(HestiaCpReturnCode.Ok, reply.Code);
-        Assert.Equal("1.8.12", reply.Value);
+        Assert.Equal("1.8.12", Got(reply));
     }
 
-    /// <summary>A server with no saved key is answered as a rejected key and nothing is sent.</summary>
-    [Fact]
-    public async Task SuspendUserAsync_NoSavedKey_IsRejectedWithoutARequest()
+    /// <summary>A server with no saved key, or one that cannot be sent, is raised as a rejected key and nothing is sent.</summary>
+    /// <param name="key">The saved key.</param>
+    /// <returns>A task that completes when the check is done.</returns>
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("KEY\r\nX:secret")]
+    public async Task SuspendUserAsync_NoUsableKey_ThrowsAccessRejectedWithoutARequest(string? key)
     {
-        var code = await _client.SuspendUserAsync(PluginHarness.Connection(null), "acme", CancellationToken.None);
+        var failure = await Assert.ThrowsAsync<HestiaCpAccessRejectedException>(() => _client.SuspendUserAsync(PluginHarness.Connection(key), "acme", CancellationToken.None));
 
-        Assert.Equal(HestiaCpReturnCode.AccessKeyRejected, code);
+        Assert.DoesNotContain("secret", failure.Message);
         Assert.Empty(_panel.Commands);
     }
 
     /// <summary>An HTTP 401 from the panel is a rejected key, for an action and for a list alike.</summary>
+    /// <returns>A task that completes when the check is done.</returns>
     [Fact]
-    public async Task Commands_WrongKey_AreRejected()
+    public async Task Commands_WrongKey_ThrowAccessRejected()
     {
         var wrong = PluginHarness.Connection("OTHER:key");
 
-        Assert.Equal(HestiaCpReturnCode.AccessKeyRejected, await _client.SuspendUserAsync(wrong, "acme", CancellationToken.None));
-        Assert.Equal(HestiaCpReturnCode.AccessKeyRejected, (await _client.ListUsersAsync(wrong, CancellationToken.None)).Code);
+        await Assert.ThrowsAsync<HestiaCpAccessRejectedException>(() => _client.SuspendUserAsync(wrong, "acme", CancellationToken.None));
+        await Assert.ThrowsAsync<HestiaCpAccessRejectedException>(() => _client.ListUsersAsync(wrong, CancellationToken.None));
+    }
+
+    /// <summary>The codes that say nothing about the account are raised, with no part of the answer in the message.</summary>
+    /// <param name="number">The return code the panel prints.</param>
+    /// <returns>A task that completes when the check is done.</returns>
+    [Theory]
+    [InlineData("7")]
+    [InlineData("11")]
+    [InlineData("12")]
+    [InlineData("14")]
+    [InlineData("15")]
+    [InlineData("16")]
+    [InlineData("17")]
+    [InlineData("18")]
+    [InlineData("19")]
+    [InlineData("20")]
+    [InlineData("99")]
+    public async Task Command_CodeThatIsNotAnOutcome_ThrowsProtocolException(string number)
+    {
+        _panel.ForcedBody = number;
+
+        var failure = await Assert.ThrowsAsync<HestiaCpProtocolException>(() => _client.SuspendUserAsync(_server, "acme", CancellationToken.None));
+
+        Assert.Contains("return code", failure.Message);
+    }
+
+    /// <summary>A disabled API and a refused call are raised as a rejected key, which the connection test reports as a failed authentication.</summary>
+    /// <param name="number">The return code the panel prints.</param>
+    /// <returns>A task that completes when the check is done.</returns>
+    [Theory]
+    [InlineData("21")]
+    [InlineData("22")]
+    public async Task Command_ApiDisabledOrRefused_ThrowsAccessRejected(string number)
+    {
+        _panel.ForcedBody = number;
+
+        await Assert.ThrowsAsync<HestiaCpAccessRejectedException>(() => _client.SuspendUserAsync(_server, "acme", CancellationToken.None));
+    }
+
+    /// <summary>A user that is null in the listing is a protocol failure, not a null reference.</summary>
+    /// <returns>A task that completes when the check is done.</returns>
+    [Fact]
+    public async Task ListUsersAsync_NullUserEntry_ThrowsProtocolException()
+    {
+        _panel.ForcedBody = "{\"acme\": null}";
+
+        await Assert.ThrowsAsync<HestiaCpProtocolException>(() => _client.ListUsersAsync(_server, CancellationToken.None));
+        await Assert.ThrowsAsync<HestiaCpProtocolException>(() => _client.GetUserAsync(_server, "acme", CancellationToken.None));
+    }
+
+    /// <summary>The 5xx answers are raised, whatever the status.</summary>
+    /// <param name="status">The HTTP status.</param>
+    /// <returns>A task that completes when the check is done.</returns>
+    [Theory]
+    [InlineData(HttpStatusCode.InternalServerError)]
+    [InlineData(HttpStatusCode.ServiceUnavailable)]
+    public async Task Command_ServerError_ThrowsProtocolException(HttpStatusCode status)
+    {
+        _panel.ForcedStatus = status;
+
+        await Assert.ThrowsAsync<HestiaCpProtocolException>(() => _client.SuspendUserAsync(_server, "acme", CancellationToken.None));
+    }
+
+    /// <summary>Reads the data of a reply that must be a success.</summary>
+    /// <typeparam name="T">The kind of data.</typeparam>
+    /// <param name="reply">The reply.</param>
+    /// <returns>The data.</returns>
+    private static T Got<T>(HestiaCpReply<T> reply)
+        where T : class
+    {
+        return reply.TryGet(out var value) ? value : throw new InvalidOperationException("The reply is a failure.");
     }
 
     /// <summary>An HTTP error that is not an authentication failure is raised, and its message names neither the body nor a secret.</summary>

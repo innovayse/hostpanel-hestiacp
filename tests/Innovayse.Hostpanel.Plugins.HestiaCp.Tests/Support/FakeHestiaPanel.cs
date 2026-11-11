@@ -38,9 +38,6 @@ internal sealed partial class FakeHestiaPanel : HttpMessageHandler
     /// <summary>The return code of an object that is already active.</summary>
     private const int AlreadyUnsuspended = 6;
 
-    /// <summary>The return code of an object another object uses.</summary>
-    private const int InUse = 7;
-
     /// <summary>The return code of a rejected password.</summary>
     private const int PasswordRejected = 9;
 
@@ -68,14 +65,17 @@ internal sealed partial class FakeHestiaPanel : HttpMessageHandler
     /// <summary>Gets or sets a body the fake answers to every authenticated request instead of working, or <see langword="null"/> for normal behaviour.</summary>
     public string? ForcedBody { get; set; }
 
+    /// <summary>Gets the return code the fake answers to a command, by command name, instead of running it. Nothing changes in the fake for such a command.</summary>
+    public Dictionary<string, int> ForcedCodes { get; } = [];
+
     /// <summary>Gets or sets an exception the fake throws for every request, as a refused connection would, or <see langword="null"/> for normal behaviour.</summary>
     public Exception? Failure { get; set; }
 
+    /// <summary>Gets or sets a command name and the source to cancel when the fake receives that command, to cancel a call in the middle of its work, or <see langword="null"/> for none.</summary>
+    public (string Command, CancellationTokenSource Source)? CancelOnCommand { get; set; }
+
     /// <summary>Gets or sets a value indicating whether <c>v-add-domain</c> refuses every domain.</summary>
     public bool RefuseDomains { get; set; }
-
-    /// <summary>Gets or sets a value indicating whether <c>v-delete-user</c> refuses to delete anything.</summary>
-    public bool RefuseDelete { get; set; }
 
     /// <summary>Adds a user to the fake.</summary>
     /// <param name="name">The user name.</param>
@@ -92,6 +92,13 @@ internal sealed partial class FakeHestiaPanel : HttpMessageHandler
 
         _users[name] = user;
         return user;
+    }
+
+    /// <summary>Removes a package from the fake, as an administrator deleting it would.</summary>
+    /// <param name="name">The package name.</param>
+    public void RemovePackage(string name)
+    {
+        _packages.Remove(name);
     }
 
     /// <summary>Reads a user of the fake.</summary>
@@ -125,6 +132,11 @@ internal sealed partial class FakeHestiaPanel : HttpMessageHandler
         var returnCodeOnly = form["returncode"] == "yes";
         Commands.Add(new RecordedCommand(request.RequestUri!, command, arguments, returnCodeOnly, form["hash"], body));
 
+        if (CancelOnCommand is { } trigger && trigger.Command == command)
+        {
+            await trigger.Source.CancelAsync();
+        }
+
         if (Failure is not null)
         {
             throw Failure;
@@ -140,12 +152,12 @@ internal sealed partial class FakeHestiaPanel : HttpMessageHandler
             return Reply(HttpStatusCode.Unauthorized, "Error: authentication failed");
         }
 
-        if (ForcedBody is { } forced)
+        if (ForcedBody is { } forcedBody)
         {
-            return Reply(HttpStatusCode.OK, forced);
+            return Reply(HttpStatusCode.OK, forcedBody);
         }
 
-        var (code, json) = Execute(command, arguments);
+        var (code, json) = ForcedCodes.TryGetValue(command, out var forced) ? (forced, null) : Execute(command, arguments);
         if (returnCodeOnly)
         {
             return Reply(HttpStatusCode.OK, code.ToString(System.Globalization.CultureInfo.InvariantCulture));
@@ -263,11 +275,6 @@ internal sealed partial class FakeHestiaPanel : HttpMessageHandler
         if (!_users.ContainsKey(name))
         {
             return NotExist;
-        }
-
-        if (RefuseDelete)
-        {
-            return InUse;
         }
 
         _users.Remove(name);

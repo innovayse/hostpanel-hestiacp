@@ -70,16 +70,19 @@ internal static class HestiaCpRefusals
         return Shared(code) ?? PanelRefusalReason.Other;
     }
 
-    /// <summary>Maps what every command refuses for alike: a key that may not do it, and a limit.</summary>
+    /// <summary>
+    /// Maps what every command refuses for alike: a key that is valid but not allowed to do it, and a limit. A key the panel
+    /// does not accept at all never gets here, because the client raises it.
+    /// </summary>
     /// <param name="code">The return code.</param>
     /// <returns>The reason, or <see langword="null"/> when the code means something command specific.</returns>
     private static PanelRefusalReason? Shared(HestiaCpReturnCode code)
     {
-        if (HestiaCpReturnCodes.IsAccessDenied(code))
+        return code switch
         {
-            return PanelRefusalReason.AccessDenied;
-        }
-
-        return code is HestiaCpReturnCode.LimitReached or HestiaCpReturnCode.DiskFull ? PanelRefusalReason.LimitReached : null;
+            HestiaCpReturnCode.Forbidden => PanelRefusalReason.AccessDenied,
+            HestiaCpReturnCode.LimitReached or HestiaCpReturnCode.DiskFull => PanelRefusalReason.LimitReached,
+            _ => null,
+        };
     }
 }

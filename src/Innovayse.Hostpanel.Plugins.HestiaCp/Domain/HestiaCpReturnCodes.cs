@@ -23,11 +23,34 @@ public static class HestiaCpReturnCodes
         return number < (int)HestiaCpReturnCode.Unrecognized && Enum.IsDefined(code) ? code : HestiaCpReturnCode.Unrecognized;
     }
 
-    /// <summary>Tells whether a code means the panel does not let the saved key do what it was asked.</summary>
+    /// <summary>
+    /// Tells whether a code is an outcome of the command itself, which the plugin answers to the host: success, an object
+    /// that is missing, present or already in the wanted state, an input the panel refuses, a limit, or a key without the
+    /// permission. Every other code (a busy or broken server, a disabled subsystem, a disabled or refused API, an
+    /// object in use, a number nobody documents) says nothing about the account and is raised, so the host retries.
+    /// </summary>
     /// <param name="code">The code.</param>
-    /// <returns><see langword="true"/> for a rejected key, a forbidden object or a denied API call.</returns>
-    public static bool IsAccessDenied(HestiaCpReturnCode code)
+    /// <returns><see langword="true"/> for an outcome the plugin reports.</returns>
+    public static bool IsOutcome(HestiaCpReturnCode code)
     {
-        return code is HestiaCpReturnCode.AccessKeyRejected or HestiaCpReturnCode.Forbidden or HestiaCpReturnCode.ApiAccessDenied;
+        return code is HestiaCpReturnCode.Ok
+            or HestiaCpReturnCode.InvalidArguments
+            or HestiaCpReturnCode.InvalidObject
+            or HestiaCpReturnCode.NotExist
+            or HestiaCpReturnCode.Exists
+            or HestiaCpReturnCode.Suspended
+            or HestiaCpReturnCode.Unsuspended
+            or HestiaCpReturnCode.LimitReached
+            or HestiaCpReturnCode.Password
+            or HestiaCpReturnCode.Forbidden
+            or HestiaCpReturnCode.DiskFull;
+    }
+
+    /// <summary>Tells whether a code means the host's configuration of the server is wrong: the API is disabled on the panel, or the panel refuses this address or key.</summary>
+    /// <param name="code">The code.</param>
+    /// <returns><see langword="true"/> for a disabled API or a refused call.</returns>
+    public static bool IsAccessRejected(HestiaCpReturnCode code)
+    {
+        return code is HestiaCpReturnCode.ApiDisabled or HestiaCpReturnCode.ApiAccessDenied;
     }
 }

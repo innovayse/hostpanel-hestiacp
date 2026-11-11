@@ -1,5 +1,6 @@
 using System.Net;
 using Hostpanel.Sdk.Plugins.Enums;
+using Hostpanel.Sdk.Plugins.Provisioning;
 using Innovayse.Hostpanel.Plugins.HestiaCp.Infrastructure.Exceptions;
 using Innovayse.Hostpanel.Plugins.HestiaCp.Tests.Support;
 
@@ -87,7 +88,7 @@ public class HestiaCpCreateAccountTests
     public async Task CreateAccount_DomainRefusedAndRollbackFails_Throws()
     {
         _harness.Panel.RefuseDomains = true;
-        _harness.Panel.RefuseDelete = true;
+        _harness.Panel.ForcedCodes["v-delete-user"] = 10;
 
         var failure = await Assert.ThrowsAsync<InvalidOperationException>(() => _harness.Plugin.CreateAccountAsync(_harness.CreateContext(), CancellationToken.None));
 
@@ -121,28 +122,82 @@ public class HestiaCpCreateAccountTests
         Assert.Equal(new[] { "acme.example.test" }, _harness.Panel.FindUser("acme")!.Domains);
     }
 
-    /// <summary>A key the panel rejects is a refusal as access denied, not an exception.</summary>
+    /// <summary>A key the panel does not accept is an exception for a create, and nothing is made.</summary>
+    /// <returns>A task that completes when the check is done.</returns>
     [Fact]
-    public async Task CreateAccount_WrongKey_RefusesAsAccessDenied()
+    public async Task CreateAccount_WrongKey_ThrowsAccessRejected()
     {
         var context = _harness.CreateContext() with { Server = PluginHarness.Connection("OTHER:key") };
 
-        var result = await _harness.Plugin.CreateAccountAsync(context, CancellationToken.None);
-
-        Assert.Equal(PanelOperationOutcome.Refused, result.Outcome);
-        Assert.Equal(PanelRefusalReason.AccessDenied, result.Reason);
+        await Assert.ThrowsAsync<HestiaCpAccessRejectedException>(() => _harness.Plugin.CreateAccountAsync(context, CancellationToken.None));
+        Assert.Null(_harness.Panel.FindUser("acme"));
     }
 
-    /// <summary>A server with no saved key is a refusal as access denied, and nothing is sent.</summary>
+    /// <summary>A server with no saved key is an exception for a create, and nothing is sent.</summary>
+    /// <returns>A task that completes when the check is done.</returns>
     [Fact]
-    public async Task CreateAccount_NoSavedKey_RefusesAsAccessDeniedWithoutARequest()
+    public async Task CreateAccount_NoSavedKey_ThrowsAccessRejectedWithoutARequest()
     {
         var context = _harness.CreateContext() with { Server = PluginHarness.Connection(null) };
 
-        var result = await _harness.Plugin.CreateAccountAsync(context, CancellationToken.None);
+        await Assert.ThrowsAsync<HestiaCpAccessRejectedException>(() => _harness.Plugin.CreateAccountAsync(context, CancellationToken.None));
+        Assert.Empty(_harness.Panel.Commands);
+    }
 
-        Assert.Equal(PanelOperationOutcome.Refused, result.Outcome);
-        Assert.Equal(PanelRefusalReason.AccessDenied, result.Reason);
+    /// <summary>A retry of a finished create is answered as existing even after the package left the panel's list.</summary>
+    /// <returns>A task that completes when the check is done.</returns>
+    [Fact]
+    public async Task CreateAccount_RetryAfterThePackageLeftTheList_IsAlreadyApplied()
+    {
+        await _harness.Plugin.CreateAccountAsync(_harness.CreateContext(package: "premium"), CancellationToken.None);
+        _harness.Panel.RemovePackage("premium");
+
+        var retry = await _harness.Plugin.CreateAccountAsync(_harness.CreateContext(package: "premium"), CancellationToken.None);
+
+        Assert.Equal(PanelOperationOutcome.AlreadyApplied, retry.Outcome);
+        Assert.Equal("acme.example.test", retry.ExistingDomain);
+        Assert.DoesNotContain(_harness.Panel.Commands, command => command.Command == "v-list-user-packages");
+    }
+
+    /// <summary>A panel that is busy while the domain is added is raised, and the user this call created is left for the retry, not removed.</summary>
+    /// <returns>A task that completes when the check is done.</returns>
+    [Fact]
+    public async Task CreateAccount_PanelBusyAddingTheDomain_ThrowsAndKeepsTheUser()
+    {
+        _harness.Panel.ForcedCodes["v-add-domain"] = 14;
+
+        await Assert.ThrowsAsync<HestiaCpProtocolException>(() => _harness.Plugin.CreateAccountAsync(_harness.CreateContext(), CancellationToken.None));
+
+        Assert.NotNull(_harness.Panel.FindUser("acme"));
+        Assert.DoesNotContain(_harness.Panel.Commands, command => command.Command == "v-delete-user");
+    }
+
+    /// <summary>A call cancelled while the new user is being rolled back is cancellation, and no refusal is answered.</summary>
+    /// <returns>A task that completes when the check is done.</returns>
+    [Fact]
+    public async Task CreateAccount_CancelledDuringTheRollback_ThrowsOperationCanceled()
+    {
+        using var cancelled = new CancellationTokenSource();
+        _harness.Panel.RefuseDomains = true;
+        _harness.Panel.CancelOnCommand = ("v-delete-user", cancelled);
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => _harness.Plugin.CreateAccountAsync(_harness.CreateContext(), cancelled.Token));
+    }
+
+    /// <summary>A package name or a client name with a control character is refused before any request, each with its own reason.</summary>
+    /// <returns>A task that completes when the check is done.</returns>
+    [Fact]
+    public async Task CreateAccount_ControlCharacterInPackageOrClientName_RefusesWithoutARequest()
+    {
+        var badPackage = await _harness.Plugin.CreateAccountAsync(_harness.CreateContext(package: "pre\nmium"), CancellationToken.None);
+        var badName = await _harness.Plugin.CreateAccountAsync(
+            _harness.CreateContext() with { Client = new PanelClientRef("client-1", "owner@client.example.test", "Acme\nOwner") },
+            CancellationToken.None);
+        var badEmail = await _harness.Plugin.CreateAccountAsync(_harness.CreateContext(email: "owner@client.example.test\r\nBcc: x"), CancellationToken.None);
+
+        Assert.Equal(PanelRefusalReason.PackageUnknown, badPackage.Reason);
+        Assert.Equal(PanelRefusalReason.Other, badName.Reason);
+        Assert.Equal(PanelRefusalReason.Other, badEmail.Reason);
         Assert.Empty(_harness.Panel.Commands);
     }
 

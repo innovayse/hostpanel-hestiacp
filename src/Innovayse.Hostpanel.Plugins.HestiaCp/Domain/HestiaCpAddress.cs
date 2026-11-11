@@ -6,6 +6,9 @@ public static class HestiaCpAddress
     /// <summary>The port HestiaCP serves its panel and API on when the host has none saved.</summary>
     public const int DefaultPort = 8083;
 
+    /// <summary>The highest TCP port number.</summary>
+    private const int MaxPort = 65535;
+
     /// <summary>The path of the API endpoint.</summary>
     private const string ApiPath = "/api/";
 
@@ -47,6 +50,11 @@ public static class HestiaCpAddress
         if (Uri.CheckHostName(host) == UriHostNameType.Unknown)
         {
             throw new ArgumentException("The server host is not a valid host name or address.", nameof(host));
+        }
+
+        if (port is < 1 or > MaxPort)
+        {
+            throw new ArgumentOutOfRangeException(nameof(port), "The server port is outside 1 to 65535.");
         }
 
         return new UriBuilder(useSsl ? Uri.UriSchemeHttps : Uri.UriSchemeHttp, host, port ?? DefaultPort, path).Uri;

@@ -6,8 +6,10 @@ namespace Innovayse.Hostpanel.Plugins.HestiaCp.Application.Interfaces;
 
 /// <summary>
 /// The commands the plugin runs on a HestiaCP server. Every call names the server it is for and carries no state between
-/// calls. A command the panel refuses is a <see cref="HestiaCpReturnCode"/>, never an exception; an exception means the
-/// outcome is unknown (the panel could not be reached, or did not answer as HestiaCP).
+/// calls. A command the panel refuses for an input or a state is a <see cref="HestiaCpReturnCode"/> (see
+/// <see cref="HestiaCpReturnCodes.IsOutcome"/>), never an exception; an exception means the
+/// outcome is unknown (the panel could not be reached, was busy or broken, or did not answer as HestiaCP) or the host
+/// saved a server setting the panel does not accept (a missing or rejected key, a disabled API).
 /// </summary>
 public interface IHestiaCpApi
 {
@@ -103,6 +105,6 @@ public interface IHestiaCpApi
     /// <summary>Reads the panel's version (<c>v-list-sys-config</c>).</summary>
     /// <param name="server">The server to run the command on.</param>
     /// <param name="ct">Cancellation token.</param>
-    /// <returns>The version; the value is <see langword="null"/> when the panel does not say.</returns>
+    /// <returns>The version, an empty string when the panel does not say, or the return code that says why there is none.</returns>
     Task<HestiaCpReply<string>> GetVersionAsync(PanelServerConnection server, CancellationToken ct);
 }

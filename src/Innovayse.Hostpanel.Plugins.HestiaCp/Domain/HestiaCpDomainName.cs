@@ -1,3 +1,5 @@
+using System.Diagnostics.CodeAnalysis;
+
 namespace Innovayse.Hostpanel.Plugins.HestiaCp.Domain;
 
 /// <summary>Checks that a web domain is a well formed host name before it is sent to the panel.</summary>
@@ -12,9 +14,9 @@ public static class HestiaCpDomainName
     /// <summary>Tells whether a value is a domain name the panel can hold: at least two labels of ASCII letters, digits and hyphens.</summary>
     /// <param name="value">The domain, which may be <see langword="null"/>.</param>
     /// <returns><see langword="true"/> when every label is 1 to 63 characters and neither starts nor ends with a hyphen.</returns>
-    public static bool IsValid(string? value)
+    public static bool IsValid([NotNullWhen(true)] string? value)
     {
-        if (!HestiaCpArgument.IsSendable(value) || value!.Length > MaxLength)
+        if (!HestiaCpArgument.IsSendable(value) || value.Length > MaxLength)
         {
             return false;
         }

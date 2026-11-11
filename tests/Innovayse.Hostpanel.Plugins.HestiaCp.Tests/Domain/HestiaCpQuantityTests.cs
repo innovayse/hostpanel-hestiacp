@@ -10,9 +10,9 @@ public class HestiaCpQuantityTests
     /// <param name="bytes">The expected size in bytes.</param>
     [Theory]
     [InlineData("0", 0L)]
-    [InlineData("1", 1048576L)]
-    [InlineData("1024", 1073741824L)]
-    [InlineData("1.5", 1572864L)]
+    [InlineData("1", HestiaCpQuantity.BytesPerMegabyte)]
+    [InlineData("1024", 1024L * HestiaCpQuantity.BytesPerMegabyte)]
+    [InlineData("1.5", 3L * HestiaCpQuantity.BytesPerMegabyte / 2)]
     public void BytesFromMegabytes_Number_ConvertsToBytes(string printed, long bytes)
     {
         Assert.Equal(bytes, HestiaCpQuantity.BytesFromMegabytes(printed));
@@ -29,5 +29,13 @@ public class HestiaCpQuantityTests
     public void BytesFromMegabytes_NotASize_IsNull(string? printed)
     {
         Assert.Null(HestiaCpQuantity.BytesFromMegabytes(printed));
+    }
+
+    /// <summary>A size too large for a 64 bit number of bytes is no size, not an overflow.</summary>
+    [Fact]
+    public void BytesFromMegabytes_TooLargeForBytes_IsNull()
+    {
+        Assert.Null(HestiaCpQuantity.BytesFromMegabytes("99999999999999999999"));
+        Assert.Null(HestiaCpQuantity.BytesFromMegabytes("79228162514264337593543950335"));
     }
 }

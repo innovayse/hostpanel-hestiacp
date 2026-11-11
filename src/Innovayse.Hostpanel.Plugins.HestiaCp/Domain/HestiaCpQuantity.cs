@@ -18,6 +18,12 @@ public static class HestiaCpQuantity
             return null;
         }
 
+        // A size that does not fit in bytes of a 64 bit number is no size the panel could mean, not an overflow to raise.
+        if (value > long.MaxValue / BytesPerMegabyte)
+        {
+            return null;
+        }
+
         return (long)(value * BytesPerMegabyte);
     }
 }

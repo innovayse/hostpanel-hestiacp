@@ -2,7 +2,7 @@ namespace Innovayse.Hostpanel.Plugins.HestiaCp.Domain.Enums;
 
 /// <summary>
 /// The answer of one HestiaCP command. The values up to <see cref="ApiAccessDenied"/> are HestiaCP's own return codes and
-/// keep their numbers, because the panel sends the number; the two values from 1000 are assigned by this plugin for an
+/// keep their numbers, because the panel sends the number; the value 1000 is assigned by this plugin for an
 /// answer that carries no HestiaCP code.
 /// </summary>
 public enum HestiaCpReturnCode
@@ -78,7 +78,4 @@ public enum HestiaCpReturnCode
 
     /// <summary>The panel answered a number that is not one of its documented return codes. Assigned by this plugin.</summary>
     Unrecognized = 1000,
-
-    /// <summary>The panel rejected the access key before any command ran (HTTP 401 or 403), or no key was saved. Assigned by this plugin.</summary>
-    AccessKeyRejected = 1001,
 }

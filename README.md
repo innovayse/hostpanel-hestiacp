@@ -18,7 +18,7 @@ A hosting account is a HestiaCP user with one web domain. The user name the host
 
 | Host operation | HestiaCP command | Notes |
 |---|---|---|
-| Create | `v-list-user-packages`, `v-add-user`, `v-add-domain` | The package is checked first. A user that already exists is answered `AlreadyApplied` with its domain; one that exists without a domain (an earlier attempt stopped half way) gets the domain added. When the domain is refused, the user this call created is deleted again. |
+| Create | `v-add-user`, `v-add-domain` | The domain, user name, password and the other inputs are checked first, with no request for a bad one (`DomainInvalid` and so on). The package is not read first: the panel answers an unknown package itself (`PackageUnknown`), so a retry still works after the package left the list. A user that already exists is answered `AlreadyApplied` with its domain; one that exists without a domain (an earlier attempt stopped half way) gets the domain added. The host chooses the user name and repeats it on every attempt, so an existing user with that name is taken to be the account. When the domain is refused, the user this call created is deleted again. |
 | Suspend | `v-suspend-user` | Return code 5 (already suspended) is a success. |
 | Unsuspend | `v-unsuspend-user` | Return code 6 (already active) is a success. |
 | Terminate | `v-delete-user` | A missing user is `AlreadyApplied`. A refusal over a user that still exists is a refusal. |
@@ -30,7 +30,10 @@ A hosting account is a HestiaCP user with one web domain. The user name the host
 | Single sign on | none | Answered `NotSupported`. HestiaCP has no API command that issues a sign-in link. |
 
 Return codes of HestiaCP are the `HestiaCpReturnCode` enum and keep their numbers. They are turned into the host's
-`PanelRefusalReason` in one place (`Application/HestiaCpRefusals.cs`); the panel's own text is never returned, logged or put in
+`PanelRefusalReason` in one place (`Application/HestiaCpRefusals.cs`), but only the codes that describe the command itself
+(invalid input, missing or existing object, a limit, a key without the permission). A busy or broken panel, an object in use, a
+disabled subsystem, a code nobody documents, a disabled API and a rejected or missing key are thrown, so the host retries
+or the operator fixes the server setting; the connection test reports a rejected key as a failed authentication. The panel text is never returned, logged or put in
 an exception message, and no password or access key is ever logged.
 
 ## Server setup
@@ -49,6 +52,7 @@ and from reading the panel, and have not been run against a real server yet:
 - A list command that fails (for example `v-list-user` for an unknown user) prints text, not JSON. The client then asks the
   same command again with `returncode=yes` to learn the code.
 - Return codes 21 (API disabled) and 22 (API access denied) are treated as documented; a wrong key is an HTTP 401 or 403.
+- `v-add-user` answers a user that already exists (code 4) before it checks the package; the retry of a create relies on it.
 - `v-list-sys-config` carries a `VERSION` member, `v-list-users` and `v-list-user` carry `ROLE` (`admin` for an
   administrator), `SUSPENDED`, `PACKAGE`, `U_DISK`, `DISK_QUOTA`, `U_BANDWIDTH` and `BANDWIDTH`, all printed as text, sizes in
   megabytes.

@@ -39,7 +39,7 @@ public class PluginManifestTests
 
         Assert.Equal(2, manifest.ManifestVersion);
         Assert.Equal(PluginType.Provisioning, manifest.Type);
-        Assert.Equal(HestiaCpProvisioningPlugin.PluginId, manifest.Id);
+        Assert.Equal("hestiacp", manifest.Id);
         Assert.Matches("^[a-z0-9-]{1,64}$", manifest.Id);
         Assert.Equal("Innovayse", manifest.Author);
         Assert.Equal("1.0", manifest.SdkVersion);
@@ -63,7 +63,7 @@ public class PluginManifestTests
         var manifest = Load();
 
         Assert.Empty(PluginServerModules.Validate(manifest.ServerModules));
-        Assert.Equal(new[] { HestiaCpProvisioningPlugin.ServerModuleId }, manifest.ServerModules.ToArray());
+        Assert.Equal(new[] { "hestiacp" }, manifest.ServerModules.ToArray());
     }
 
     /// <summary>The server comes in every call, so the plugin has no setting of its own and the manifest declares none.</summary>

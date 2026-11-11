@@ -1,3 +1,5 @@
+using System.Diagnostics.CodeAnalysis;
+
 namespace Innovayse.Hostpanel.Plugins.HestiaCp.Domain;
 
 /// <summary>Rules for the text that is sent to the panel as a command argument or as the access key.</summary>
@@ -9,7 +11,7 @@ public static class HestiaCpArgument
     /// <see langword="false"/> for a missing or empty value and for one with a control character (a line break or a tab
     /// would split or change the command), which the panel would misread and the plugin therefore never sends.
     /// </returns>
-    public static bool IsSendable(string? value)
+    public static bool IsSendable([NotNullWhen(true)] string? value)
     {
         return !string.IsNullOrEmpty(value) && !value.Any(char.IsControl);
     }

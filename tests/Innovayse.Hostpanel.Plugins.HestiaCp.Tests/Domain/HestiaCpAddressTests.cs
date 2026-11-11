@@ -44,4 +44,15 @@ public class HestiaCpAddressTests
     {
         Assert.ThrowsAny<ArgumentException>(() => HestiaCpAddress.ApiUri(host, null, true));
     }
+
+    /// <summary>A saved port outside 1 to 65535 is refused before any request is made.</summary>
+    /// <param name="port">The port.</param>
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    [InlineData(65536)]
+    public void ApiUri_PortOutOfRange_Throws(int port)
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() => HestiaCpAddress.ApiUri("panel.example.test", port, true));
+    }
 }

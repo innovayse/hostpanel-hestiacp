@@ -1,5 +1,7 @@
 using Hostpanel.Sdk.Plugins.Enums;
 using Hostpanel.Sdk.Plugins.Provisioning;
+using Innovayse.Hostpanel.Plugins.HestiaCp.Domain;
+using Innovayse.Hostpanel.Plugins.HestiaCp.Infrastructure.Exceptions;
 using Innovayse.Hostpanel.Plugins.HestiaCp.Tests.Support;
 
 namespace Innovayse.Hostpanel.Plugins.HestiaCp.Tests.Application;
@@ -33,18 +35,40 @@ public class HestiaCpAccountOperationsTests
         Assert.Equal(PanelOperationOutcome.AlreadyApplied, second.Outcome);
     }
 
-    /// <summary>A key the panel rejects makes a suspend a refusal as access denied.</summary>
+    /// <summary>A key the panel does not accept is an exception, not a refusal: it is a wrong server setting, and the account is untouched.</summary>
+    /// <returns>A task that completes when the check is done.</returns>
     [Fact]
-    public async Task Suspend_WrongKey_RefusesAsAccessDenied()
+    public async Task Suspend_WrongKey_ThrowsAccessRejected()
     {
         _harness.Panel.AddUser("acme");
         var context = new PanelSuspendContext(PluginHarness.Connection("OTHER:key"), PluginHarness.ServiceOf("acme"), "overdue");
 
-        var result = await _harness.Plugin.SuspendAccountAsync(context, CancellationToken.None);
+        await Assert.ThrowsAsync<HestiaCpAccessRejectedException>(() => _harness.Plugin.SuspendAccountAsync(context, CancellationToken.None));
+        Assert.False(_harness.Panel.FindUser("acme")!.Suspended);
+    }
+
+    /// <summary>A valid key that lacks the permission, return code 10, is the one refusal reported as access denied.</summary>
+    /// <returns>A task that completes when the check is done.</returns>
+    [Fact]
+    public async Task Suspend_ForbiddenCode_RefusesAsAccessDenied()
+    {
+        _harness.Panel.AddUser("acme");
+        _harness.Panel.ForcedCodes["v-suspend-user"] = 10;
+
+        var result = await _harness.Plugin.SuspendAccountAsync(new PanelSuspendContext(_harness.Server, PluginHarness.ServiceOf("acme"), "overdue"), CancellationToken.None);
 
         Assert.Equal(PanelOperationOutcome.Refused, result.Outcome);
         Assert.Equal(PanelRefusalReason.AccessDenied, result.Reason);
-        Assert.False(_harness.Panel.FindUser("acme")!.Suspended);
+    }
+
+    /// <summary>A server address that is not a host name is raised for an account operation too, not answered as a refusal.</summary>
+    /// <returns>A task that completes when the check is done.</returns>
+    [Fact]
+    public async Task Suspend_MalformedHost_ThrowsArgumentException()
+    {
+        var server = new PanelServerConnection(1, "test-server", "bad host/path", null, null, true, null, FakeHestiaPanel.AccessKey, null);
+
+        await Assert.ThrowsAnyAsync<ArgumentException>(() => _harness.Plugin.SuspendAccountAsync(new PanelSuspendContext(server, PluginHarness.ServiceOf("acme"), "overdue"), CancellationToken.None));
     }
 
     /// <summary>Terminating removes the account and its user.</summary>
@@ -64,12 +88,12 @@ public class HestiaCpAccountOperationsTests
     public async Task Terminate_RefusedWhileTheAccountStays_IsRefused()
     {
         _harness.Panel.AddUser("acme");
-        _harness.Panel.RefuseDelete = true;
+        _harness.Panel.ForcedCodes["v-delete-user"] = 10;
 
         var result = await _harness.Plugin.TerminateAccountAsync(new PanelTerminateContext(_harness.Server, PluginHarness.ServiceOf("acme"), "cancelled"), CancellationToken.None);
 
         Assert.Equal(PanelOperationOutcome.Refused, result.Outcome);
-        Assert.Equal(PanelRefusalReason.Other, result.Reason);
+        Assert.Equal(PanelRefusalReason.AccessDenied, result.Reason);
         Assert.NotNull(_harness.Panel.FindUser("acme"));
     }
 
@@ -165,9 +189,9 @@ public class HestiaCpAccountOperationsTests
         var result = await _harness.Plugin.GetUsageAsync(_harness.AccountOf("acme"), CancellationToken.None);
 
         Assert.Equal(PanelOperationOutcome.Succeeded, result.Outcome);
-        Assert.Equal(5L * 1048576, result.Usage!.DiskUsedBytes);
-        Assert.Equal(100L * 1048576, result.Usage.DiskLimitBytes);
-        Assert.Equal(7L * 1048576, result.Usage.BandwidthUsedBytes);
+        Assert.Equal(5L * HestiaCpQuantity.BytesPerMegabyte, result.Usage!.DiskUsedBytes);
+        Assert.Equal(100L * HestiaCpQuantity.BytesPerMegabyte, result.Usage.DiskLimitBytes);
+        Assert.Equal(7L * HestiaCpQuantity.BytesPerMegabyte, result.Usage.BandwidthUsedBytes);
         Assert.Null(result.Usage.BandwidthLimitBytes);
         Assert.Equal(PluginHarness.Now, result.Usage.ReadAt);
     }

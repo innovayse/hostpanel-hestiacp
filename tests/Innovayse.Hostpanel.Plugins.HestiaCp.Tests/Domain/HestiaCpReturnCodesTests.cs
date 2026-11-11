@@ -59,18 +59,50 @@ public class HestiaCpReturnCodesTests
         Assert.Null(HestiaCpReturnCodes.TryParse(body));
     }
 
-    /// <summary>The codes that mean the key may not do the thing are access denied; the others are not.</summary>
+    /// <summary>The codes that describe the command itself are outcomes; a busy or broken server, a disabled subsystem, an object in use and an undocumented number are not.</summary>
     /// <param name="code">The code.</param>
-    /// <param name="expected">Whether it is access denied.</param>
+    /// <param name="expected">Whether it is an outcome.</param>
     [Theory]
-    [InlineData(HestiaCpReturnCode.AccessKeyRejected, true)]
+    [InlineData(HestiaCpReturnCode.Ok, true)]
+    [InlineData(HestiaCpReturnCode.InvalidArguments, true)]
+    [InlineData(HestiaCpReturnCode.InvalidObject, true)]
+    [InlineData(HestiaCpReturnCode.NotExist, true)]
+    [InlineData(HestiaCpReturnCode.Exists, true)]
+    [InlineData(HestiaCpReturnCode.Suspended, true)]
+    [InlineData(HestiaCpReturnCode.Unsuspended, true)]
+    [InlineData(HestiaCpReturnCode.LimitReached, true)]
+    [InlineData(HestiaCpReturnCode.Password, true)]
     [InlineData(HestiaCpReturnCode.Forbidden, true)]
-    [InlineData(HestiaCpReturnCode.ApiAccessDenied, true)]
-    [InlineData(HestiaCpReturnCode.NotExist, false)]
-    [InlineData(HestiaCpReturnCode.Password, false)]
-    [InlineData(HestiaCpReturnCode.Ok, false)]
-    public void IsAccessDenied_Code_ClassifiesIt(HestiaCpReturnCode code, bool expected)
+    [InlineData(HestiaCpReturnCode.DiskFull, true)]
+    [InlineData(HestiaCpReturnCode.InUse, false)]
+    [InlineData(HestiaCpReturnCode.Disabled, false)]
+    [InlineData(HestiaCpReturnCode.ParsingFailed, false)]
+    [InlineData(HestiaCpReturnCode.ServerBusy, false)]
+    [InlineData(HestiaCpReturnCode.ConnectionFailed, false)]
+    [InlineData(HestiaCpReturnCode.FtpDown, false)]
+    [InlineData(HestiaCpReturnCode.DatabaseDown, false)]
+    [InlineData(HestiaCpReturnCode.RrdFailed, false)]
+    [InlineData(HestiaCpReturnCode.UpdateFailed, false)]
+    [InlineData(HestiaCpReturnCode.RestartFailed, false)]
+    [InlineData(HestiaCpReturnCode.ApiDisabled, false)]
+    [InlineData(HestiaCpReturnCode.ApiAccessDenied, false)]
+    [InlineData(HestiaCpReturnCode.Unrecognized, false)]
+    public void IsOutcome_Code_ClassifiesIt(HestiaCpReturnCode code, bool expected)
     {
-        Assert.Equal(expected, HestiaCpReturnCodes.IsAccessDenied(code));
+        Assert.Equal(expected, HestiaCpReturnCodes.IsOutcome(code));
+    }
+
+    /// <summary>Only a disabled API and a refused call mean the server setting is wrong; a key without the permission does not.</summary>
+    /// <param name="code">The code.</param>
+    /// <param name="expected">Whether it is a rejected access.</param>
+    [Theory]
+    [InlineData(HestiaCpReturnCode.ApiDisabled, true)]
+    [InlineData(HestiaCpReturnCode.ApiAccessDenied, true)]
+    [InlineData(HestiaCpReturnCode.Forbidden, false)]
+    [InlineData(HestiaCpReturnCode.NotExist, false)]
+    [InlineData(HestiaCpReturnCode.Ok, false)]
+    public void IsAccessRejected_Code_ClassifiesIt(HestiaCpReturnCode code, bool expected)
+    {
+        Assert.Equal(expected, HestiaCpReturnCodes.IsAccessRejected(code));
     }
 }

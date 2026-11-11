@@ -1,6 +1,7 @@
 using System.Net;
 using Hostpanel.Sdk.Plugins.Enums;
 using Hostpanel.Sdk.Plugins.Provisioning;
+using Innovayse.Hostpanel.Plugins.HestiaCp.Infrastructure.Exceptions;
 using Innovayse.Hostpanel.Plugins.HestiaCp.Tests.Support;
 
 namespace Innovayse.Hostpanel.Plugins.HestiaCp.Tests.Application;
@@ -96,14 +97,77 @@ public class HestiaCpConnectionAndListingTests
         Assert.Equal("https://panel.example.test:8083/login/", result.Accounts[0].ControlPanelUrl);
     }
 
-    /// <summary>A key the panel rejects is a refused listing as access denied.</summary>
+    /// <summary>A key the panel does not accept is an exception for a listing, not a refusal.</summary>
+    /// <returns>A task that completes when the check is done.</returns>
     [Fact]
-    public async Task ListAccounts_WrongKey_RefusesAsAccessDenied()
+    public async Task ListAccounts_WrongKey_ThrowsAccessRejected()
     {
-        var result = await _harness.Plugin.ListAccountsAsync(new PanelListAccountsContext(PluginHarness.Connection("OTHER:key"), null), CancellationToken.None);
+        await Assert.ThrowsAsync<HestiaCpAccessRejectedException>(
+            () => _harness.Plugin.ListAccountsAsync(new PanelListAccountsContext(PluginHarness.Connection("OTHER:key"), null), CancellationToken.None));
+    }
 
-        Assert.Equal(PanelOperationOutcome.Refused, result.Outcome);
-        Assert.Equal(PanelRefusalReason.AccessDenied, result.Reason);
-        Assert.Empty(result.Accounts);
+    /// <summary>A disabled API and a refused call are a failed authentication for the connection test, as a wrong key is.</summary>
+    /// <param name="code">The return code the panel answers.</param>
+    /// <returns>A task that completes when the check is done.</returns>
+    [Theory]
+    [InlineData(10)]
+    [InlineData(21)]
+    [InlineData(22)]
+    public async Task TestConnection_AccessCodes_AreAuthenticationFailed(int code)
+    {
+        _harness.Panel.ForcedCodes["v-list-users"] = code;
+
+        var result = await _harness.Plugin.TestConnectionAsync(new PanelTestConnectionContext(_harness.Server), CancellationToken.None);
+
+        Assert.Equal(PanelConnectionOutcome.AuthenticationFailed, result.Outcome);
+    }
+
+    /// <summary>A failure reading the version fails the test with the code's meaning, instead of reporting a connection without a version.</summary>
+    /// <param name="code">The return code the panel answers to the version read.</param>
+    /// <param name="expected">The outcome the test reports.</param>
+    /// <returns>A task that completes when the check is done.</returns>
+    [Theory]
+    [InlineData(10, PanelConnectionOutcome.AuthenticationFailed)]
+    [InlineData(2, PanelConnectionOutcome.Unreachable)]
+    [InlineData(14, PanelConnectionOutcome.Unreachable)]
+    public async Task TestConnection_VersionReadFails_HonoursTheCode(int code, PanelConnectionOutcome expected)
+    {
+        _harness.Panel.ForcedCodes["v-list-sys-config"] = code;
+
+        var result = await _harness.Plugin.TestConnectionAsync(new PanelTestConnectionContext(_harness.Server), CancellationToken.None);
+
+        Assert.Equal(expected, result.Outcome);
+        Assert.Null(result.Version);
+    }
+
+    /// <summary>A server answering 503 is Unreachable for the connection test, as the 404 case is.</summary>
+    /// <returns>A task that completes when the check is done.</returns>
+    [Fact]
+    public async Task TestConnection_ServiceUnavailable_IsUnreachable()
+    {
+        _harness.Panel.ForcedStatus = HttpStatusCode.ServiceUnavailable;
+
+        var result = await _harness.Plugin.TestConnectionAsync(new PanelTestConnectionContext(_harness.Server), CancellationToken.None);
+
+        Assert.Equal(PanelConnectionOutcome.Unreachable, result.Outcome);
+    }
+
+    /// <summary>A server with 1600 accounts is listed in one page, each account once, with no cursor.</summary>
+    /// <returns>A task that completes when the check is done.</returns>
+    [Fact]
+    public async Task ListAccounts_ManyUsers_AreOnePageWithoutDuplicates()
+    {
+        const int count = 1600;
+        for (var index = 0; index < count; index++)
+        {
+            _harness.Panel.AddUser("user" + index.ToString("D4", System.Globalization.CultureInfo.InvariantCulture));
+        }
+
+        var result = await _harness.Plugin.ListAccountsAsync(new PanelListAccountsContext(_harness.Server, null), CancellationToken.None);
+
+        Assert.Equal(PanelOperationOutcome.Succeeded, result.Outcome);
+        Assert.Equal(count, result.Accounts.Count);
+        Assert.Equal(count, result.Accounts.Select(account => account.ProvisioningRef).Distinct().Count());
+        Assert.Null(result.NextCursor);
     }
 }
