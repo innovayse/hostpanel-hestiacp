@@ -7,8 +7,8 @@ using Innovayse.Hostpanel.Plugins.HestiaCp.Tests.Support;
 namespace Innovayse.Hostpanel.Plugins.HestiaCp.Tests.Application;
 
 /// <summary>
-/// Creating an account: the user and its domain, the refusals, and the repeats and half finished attempts the host
-/// retries.
+/// Creating an account: the user and its domain, the refusals, and the repeats and half finished
+/// attempts the host retries.
 /// </summary>
 public sealed class HestiaCpCreateAccountTests
 {
@@ -22,8 +22,8 @@ public sealed class HestiaCpCreateAccountTests
     [Fact]
     public async Task CreateAccount_NewUser_CreatesUserAndDomain()
     {
-        var result = await _harness.Plugin.CreateAccountAsync(_harness.CreateContext(package: "premium"),
-            CancellationToken.None);
+        var result = await _harness.Plugin.CreateAccountAsync(
+            _harness.CreateContext(package: "premium"), CancellationToken.None);
 
         Assert.Equal(PanelOperationOutcome.Succeeded, result.Outcome);
         Assert.Equal("acme", result.ProvisioningRef);
@@ -45,8 +45,8 @@ public sealed class HestiaCpCreateAccountTests
         await _harness.Plugin.CreateAccountAsync(_harness.CreateContext(), CancellationToken.None);
 
         Assert.All(_harness.Panel.Commands, command => Assert.Equal(string.Empty, command.Uri.Query));
-        Assert.All(_harness.Panel.Commands, command => Assert.DoesNotContain(PluginHarness.Password,
-            command.Uri.AbsoluteUri));
+        Assert.All(
+            _harness.Panel.Commands, command => Assert.DoesNotContain(PluginHarness.Password, command.Uri.AbsoluteUri));
     }
 
     /// <summary>A package the panel does not have is refused before any user is created.</summary>
@@ -54,8 +54,8 @@ public sealed class HestiaCpCreateAccountTests
     [Fact]
     public async Task CreateAccount_UnknownPackage_RefusesAndCreatesNothing()
     {
-        var result = await _harness.Plugin.CreateAccountAsync(_harness.CreateContext(package: "missing"),
-            CancellationToken.None);
+        var result = await _harness.Plugin.CreateAccountAsync(
+            _harness.CreateContext(package: "missing"), CancellationToken.None);
 
         Assert.Equal(PanelOperationOutcome.Refused, result.Outcome);
         Assert.Equal(PanelRefusalReason.PackageUnknown, result.Reason);
@@ -67,8 +67,8 @@ public sealed class HestiaCpCreateAccountTests
     [Fact]
     public async Task CreateAccount_NoEmail_RefusesWithoutCallingThePanel()
     {
-        var result = await _harness.Plugin.CreateAccountAsync(_harness.CreateContext(email: null),
-            CancellationToken.None);
+        var result = await _harness.Plugin.CreateAccountAsync(
+            _harness.CreateContext(email: null), CancellationToken.None);
 
         Assert.Equal(PanelOperationOutcome.Refused, result.Outcome);
         Assert.Equal(PanelRefusalReason.Other, result.Reason);
@@ -80,8 +80,8 @@ public sealed class HestiaCpCreateAccountTests
     [Fact]
     public async Task CreateAccount_InvalidUserName_RefusesAsUsernameInvalid()
     {
-        var result = await _harness.Plugin.CreateAccountAsync(_harness.CreateContext(username: "Bad Name"),
-            CancellationToken.None);
+        var result = await _harness.Plugin.CreateAccountAsync(
+            _harness.CreateContext(username: "Bad Name"), CancellationToken.None);
 
         Assert.Equal(PanelOperationOutcome.Refused, result.Outcome);
         Assert.Equal(PanelRefusalReason.UsernameInvalid, result.Reason);
@@ -102,8 +102,8 @@ public sealed class HestiaCpCreateAccountTests
     }
 
     /// <summary>
-    /// When the user cannot be removed after a refused domain, the state is unknown and the call fails instead of
-    /// answering.
+    /// When the user cannot be removed after a refused domain, the state is unknown and the call
+    /// fails instead of answering.
     /// </summary>
     /// <returns>A task that completes when the check is done.</returns>
     [Fact]
@@ -112,8 +112,8 @@ public sealed class HestiaCpCreateAccountTests
         _harness.Panel.RefuseDomains = true;
         _harness.Panel.ForcedCodes["v-delete-user"] = 10;
 
-        var failure = await Assert.ThrowsAsync<InvalidOperationException>(()
-            => _harness.Plugin.CreateAccountAsync(_harness.CreateContext(), CancellationToken.None));
+        var failure = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => _harness.Plugin.CreateAccountAsync(_harness.CreateContext(), CancellationToken.None));
 
         Assert.DoesNotContain(PluginHarness.Password, failure.Message);
     }
@@ -127,8 +127,8 @@ public sealed class HestiaCpCreateAccountTests
     {
         _harness.Panel.AddUser("acme", "default", "first.example.test");
 
-        var result = await _harness.Plugin.CreateAccountAsync(_harness.CreateContext(domain: "other.example.test"),
-            CancellationToken.None);
+        var result = await _harness.Plugin.CreateAccountAsync(
+            _harness.CreateContext(domain: "other.example.test"), CancellationToken.None);
 
         Assert.Equal(PanelOperationOutcome.AlreadyApplied, result.Outcome);
         Assert.Equal("acme", result.ProvisioningRef);
@@ -157,8 +157,8 @@ public sealed class HestiaCpCreateAccountTests
     {
         var context = _harness.CreateContext() with { Server = PluginHarness.Connection("OTHER:key") };
 
-        await Assert.ThrowsAsync<HestiaCpAccessRejectedException>(() => _harness.Plugin.CreateAccountAsync(context,
-            CancellationToken.None));
+        await Assert.ThrowsAsync<HestiaCpAccessRejectedException>(
+            () => _harness.Plugin.CreateAccountAsync(context, CancellationToken.None));
         Assert.Null(_harness.Panel.FindUser("acme"));
     }
 
@@ -169,8 +169,8 @@ public sealed class HestiaCpCreateAccountTests
     {
         var context = _harness.CreateContext() with { Server = PluginHarness.Connection(null) };
 
-        await Assert.ThrowsAsync<HestiaCpAccessRejectedException>(() => _harness.Plugin.CreateAccountAsync(context,
-            CancellationToken.None));
+        await Assert.ThrowsAsync<HestiaCpAccessRejectedException>(
+            () => _harness.Plugin.CreateAccountAsync(context, CancellationToken.None));
         Assert.Empty(_harness.Panel.Commands);
     }
 
@@ -184,8 +184,8 @@ public sealed class HestiaCpCreateAccountTests
         await _harness.Plugin.CreateAccountAsync(_harness.CreateContext(package: "premium"), CancellationToken.None);
         _harness.Panel.RemovePackage("premium");
 
-        var retry = await _harness.Plugin.CreateAccountAsync(_harness.CreateContext(package: "premium"),
-            CancellationToken.None);
+        var retry = await _harness.Plugin.CreateAccountAsync(
+            _harness.CreateContext(package: "premium"), CancellationToken.None);
 
         Assert.Equal(PanelOperationOutcome.AlreadyApplied, retry.Outcome);
         Assert.Equal("acme.example.test", retry.ExistingDomain);
@@ -193,8 +193,8 @@ public sealed class HestiaCpCreateAccountTests
     }
 
     /// <summary>
-    /// A panel that is busy while the domain is added is raised, and the user this call created is left for the retry,
-    /// not removed.
+    /// A panel that is busy while the domain is added is raised, and the user this call created is left
+    /// for the retry, not removed.
     /// </summary>
     /// <returns>A task that completes when the check is done.</returns>
     [Fact]
@@ -202,8 +202,8 @@ public sealed class HestiaCpCreateAccountTests
     {
         _harness.Panel.ForcedCodes["v-add-domain"] = 14;
 
-        await Assert.ThrowsAsync<HestiaCpProtocolException>(()
-            => _harness.Plugin.CreateAccountAsync(_harness.CreateContext(), CancellationToken.None));
+        await Assert.ThrowsAsync<HestiaCpProtocolException>(
+            () => _harness.Plugin.CreateAccountAsync(_harness.CreateContext(), CancellationToken.None));
 
         Assert.NotNull(_harness.Panel.FindUser("acme"));
         Assert.DoesNotContain(_harness.Panel.Commands, command => command.Command == "v-delete-user");
@@ -220,23 +220,23 @@ public sealed class HestiaCpCreateAccountTests
         _harness.Panel.RefuseDomains = true;
         _harness.Panel.CancelOnCommand = ("v-delete-user", cancelled);
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(()
-            => _harness.Plugin.CreateAccountAsync(_harness.CreateContext(), cancelled.Token));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => _harness.Plugin.CreateAccountAsync(_harness.CreateContext(), cancelled.Token));
     }
 
     /// <summary>
-    /// A package name or a client name with a control character is refused before any request, each with its own
-    /// reason.
+    /// A package name, a client name or a contact address with a control character is refused before any request,
+    /// each with its own reason.
     /// </summary>
     /// <returns>A task that completes when the check is done.</returns>
     [Fact]
-    public async Task CreateAccount_ControlCharacterInPackageOrClientName_RefusesWithoutARequest()
+    public async Task CreateAccount_ControlCharacterInPackageClientNameOrEmail_RefusesWithoutARequest()
     {
-        var badPackage = await _harness.Plugin.CreateAccountAsync(_harness.CreateContext(package: "pre\nmium"),
-            CancellationToken.None);
+        var badPackage = await _harness.Plugin.CreateAccountAsync(
+            _harness.CreateContext(package: "pre\nmium"), CancellationToken.None);
+        var client = new PanelClientRef("client-1", "owner@client.example.test", "Acme\nOwner");
         var badName = await _harness.Plugin.CreateAccountAsync(
-            _harness.CreateContext() with { Client = new PanelClientRef("client-1", "owner@client.example.test",
-                "Acme\nOwner") },
+            _harness.CreateContext() with { Client = client },
             CancellationToken.None);
         var badEmail = await _harness.Plugin.CreateAccountAsync(
             _harness.CreateContext(email: "owner@client.example.test\r\nBcc: x"),
@@ -257,8 +257,8 @@ public sealed class HestiaCpCreateAccountTests
     {
         _harness.Panel.Failure = new HttpRequestException("connection refused");
 
-        await Assert.ThrowsAsync<HttpRequestException>(()
-            => _harness.Plugin.CreateAccountAsync(_harness.CreateContext(), CancellationToken.None));
+        await Assert.ThrowsAsync<HttpRequestException>(
+            () => _harness.Plugin.CreateAccountAsync(_harness.CreateContext(), CancellationToken.None));
     }
 
     /// <summary>
@@ -270,10 +270,10 @@ public sealed class HestiaCpCreateAccountTests
     {
         _harness.Panel.ForcedStatus = HttpStatusCode.BadGateway;
 
-        await Assert.ThrowsAsync<HestiaCpProtocolException>(()
-            => _harness.Plugin.CreateAccountAsync(_harness.CreateContext(), CancellationToken.None));
-        Assert.DoesNotContain(_harness.Logger.Lines, line => line.Contains(PluginHarness.Password,
-            StringComparison.Ordinal));
+        await Assert.ThrowsAsync<HestiaCpProtocolException>(
+            () => _harness.Plugin.CreateAccountAsync(_harness.CreateContext(), CancellationToken.None));
+        Assert.DoesNotContain(
+            _harness.Logger.Lines, line => line.Contains(PluginHarness.Password, StringComparison.Ordinal));
     }
 
     /// <summary>
@@ -288,8 +288,8 @@ public sealed class HestiaCpCreateAccountTests
     [InlineData("acme.example\n")]
     public async Task CreateAccount_InvalidDomain_RefusesAsDomainInvalidWithoutARequest(string domain)
     {
-        var result = await _harness.Plugin.CreateAccountAsync(_harness.CreateContext(domain: domain),
-            CancellationToken.None);
+        var result = await _harness.Plugin.CreateAccountAsync(
+            _harness.CreateContext(domain: domain), CancellationToken.None);
 
         Assert.Equal(PanelOperationOutcome.Refused, result.Outcome);
         Assert.Equal(PanelRefusalReason.DomainInvalid, result.Reason);
@@ -303,10 +303,10 @@ public sealed class HestiaCpCreateAccountTests
     [Fact]
     public async Task CreateAccount_ControlCharacterInUserNameOrPassword_RefusesWithoutARequest()
     {
-        var badName = await _harness.Plugin.CreateAccountAsync(_harness.CreateContext(username: "ac\nme"),
-            CancellationToken.None);
-        var badPassword = await _harness.Plugin.CreateAccountAsync(_harness.CreateContext(password: "bad\tpass"),
-            CancellationToken.None);
+        var badName = await _harness.Plugin.CreateAccountAsync(
+            _harness.CreateContext(username: "ac\nme"), CancellationToken.None);
+        var badPassword = await _harness.Plugin.CreateAccountAsync(
+            _harness.CreateContext(password: "bad\tpass"), CancellationToken.None);
 
         Assert.Equal(PanelRefusalReason.UsernameInvalid, badName.Reason);
         Assert.Equal(PanelRefusalReason.PasswordRejected, badPassword.Reason);
@@ -321,7 +321,7 @@ public sealed class HestiaCpCreateAccountTests
         using var cancelled = new CancellationTokenSource();
         await cancelled.CancelAsync();
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(()
-            => _harness.Plugin.CreateAccountAsync(_harness.CreateContext(), cancelled.Token));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => _harness.Plugin.CreateAccountAsync(_harness.CreateContext(), cancelled.Token));
     }
 }

@@ -51,8 +51,10 @@ public sealed class HestiaCpReply<T>
 
     /// <summary>Reads the data of a success.</summary>
     /// <param name="value">The data when the command ran.</param>
-    /// <returns><see langword="true"/> when the command ran and <paramref name="value"/> is set;
-    /// <see langword="false"/> for a failure, whose reason is <see cref="Code"/>.</returns>
+    /// <returns>
+    /// <see langword="true"/> when the command ran and <paramref name="value"/> is set; <see langword="false"/> for a
+    /// failure, whose reason is <see cref="Code"/>.
+    /// </returns>
     public bool TryGet([NotNullWhen(true)] out T? value)
     {
         value = _value;

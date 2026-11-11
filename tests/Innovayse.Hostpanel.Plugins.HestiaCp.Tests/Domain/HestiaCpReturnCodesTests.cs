@@ -37,7 +37,7 @@ public sealed class HestiaCpReturnCodesTests
     [InlineData("22", HestiaCpReturnCode.ApiAccessDenied)]
     public void TryParse_DocumentedNumber_ReadsTheCode(string body, HestiaCpReturnCode expected)
     {
-        Assert.Equal(expected, HestiaCpReturnCodes.TryParse(body));
+        Assert.Equal(expected, HestiaCpReturnCodes.TryParse(body)?.Code);
     }
 
     /// <summary>Surrounding white space, such as a trailing newline, does not change the code.</summary>
@@ -58,7 +58,7 @@ public sealed class HestiaCpReturnCodesTests
     [InlineData("1001")]
     public void TryParse_UndocumentedNumber_IsUnrecognized(string body)
     {
-        Assert.Equal(HestiaCpReturnCode.Unrecognized, HestiaCpReturnCodes.TryParse(body));
+        Assert.Equal(HestiaCpReturnCode.Unrecognized, HestiaCpReturnCodes.TryParse(body)?.Code);
     }
 
     /// <summary>A body that is not a whole number is not an answer of HestiaCP's API.</summary>
@@ -70,6 +70,8 @@ public sealed class HestiaCpReturnCodesTests
     [InlineData("-1")]
     [InlineData("3.5")]
     [InlineData("<html></html>")]
+    [InlineData("12345678901")]
+    [InlineData("99999999999999999999")]
     public void TryParse_NotANumber_ReturnsNull(string? body)
     {
         Assert.Null(HestiaCpReturnCodes.TryParse(body));
@@ -125,5 +127,16 @@ public sealed class HestiaCpReturnCodesTests
     public void IsAccessRejected_Code_ClassifiesIt(HestiaCpReturnCode code, bool expected)
     {
         Assert.Equal(expected, HestiaCpReturnCodes.IsAccessRejected(code));
+    }
+
+    /// <summary>
+    /// The number as printed travels with the code, also for an undocumented one, so a message can name it.
+    /// </summary>
+    [Fact]
+    public void TryParse_UndocumentedNumber_KeepsTheNumber()
+    {
+        var reading = HestiaCpReturnCodes.TryParse("99");
+
+        Assert.Equal((HestiaCpReturnCode.Unrecognized, 99), reading);
     }
 }

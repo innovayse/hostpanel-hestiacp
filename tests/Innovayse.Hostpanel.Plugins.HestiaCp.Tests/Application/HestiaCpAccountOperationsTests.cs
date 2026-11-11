@@ -8,8 +8,8 @@ using Innovayse.Hostpanel.Plugins.HestiaCp.Tests.Support;
 namespace Innovayse.Hostpanel.Plugins.HestiaCp.Tests.Application;
 
 /// <summary>
-/// Suspend, unsuspend, terminate, package and password changes, usage and single sign on: what each answers beyond the
-/// contract checks.
+/// Suspend, unsuspend, terminate, package and password changes, usage and single sign on: what each answers
+/// beyond the contract checks.
 /// </summary>
 public sealed class HestiaCpAccountOperationsTests
 {
@@ -21,8 +21,9 @@ public sealed class HestiaCpAccountOperationsTests
     [Fact]
     public async Task Suspend_UnknownAccount_IsNotFound()
     {
-        var result = await _harness.Plugin.SuspendAccountAsync(new PanelSuspendContext(_harness.Server,
-            PluginHarness.ServiceOf("ghost"), "overdue"), CancellationToken.None);
+        var result = await _harness.Plugin.SuspendAccountAsync(
+            new PanelSuspendContext(_harness.Server, PluginHarness.ServiceOf("ghost"), "overdue"),
+            CancellationToken.None);
 
         Assert.Equal(PanelOperationOutcome.NotFound, result.Outcome);
     }
@@ -43,19 +44,19 @@ public sealed class HestiaCpAccountOperationsTests
     }
 
     /// <summary>
-    /// A key the panel does not accept is an exception, not a refusal: it is a wrong server setting, and the account is
-    /// untouched.
+    /// A key the panel does not accept is an exception, not a refusal: it is a wrong server setting, and
+    /// the account is untouched.
     /// </summary>
     /// <returns>A task that completes when the check is done.</returns>
     [Fact]
     public async Task Suspend_WrongKey_ThrowsAccessRejected()
     {
         _harness.Panel.AddUser("acme");
-        var context = new PanelSuspendContext(PluginHarness.Connection("OTHER:key"), PluginHarness.ServiceOf("acme"),
-            "overdue");
+        var context = new PanelSuspendContext(
+            PluginHarness.Connection("OTHER:key"), PluginHarness.ServiceOf("acme"), "overdue");
 
-        await Assert.ThrowsAsync<HestiaCpAccessRejectedException>(() => _harness.Plugin.SuspendAccountAsync(context,
-            CancellationToken.None));
+        await Assert.ThrowsAsync<HestiaCpAccessRejectedException>(
+            () => _harness.Plugin.SuspendAccountAsync(context, CancellationToken.None));
         Assert.False(_harness.Panel.FindUser("acme")!.Suspended);
     }
 
@@ -69,27 +70,28 @@ public sealed class HestiaCpAccountOperationsTests
         _harness.Panel.AddUser("acme");
         _harness.Panel.ForcedCodes["v-suspend-user"] = 10;
 
-        var result = await _harness.Plugin.SuspendAccountAsync(new PanelSuspendContext(_harness.Server,
-            PluginHarness.ServiceOf("acme"), "overdue"), CancellationToken.None);
+        var result = await _harness.Plugin.SuspendAccountAsync(
+            new PanelSuspendContext(_harness.Server, PluginHarness.ServiceOf("acme"), "overdue"),
+            CancellationToken.None);
 
         Assert.Equal(PanelOperationOutcome.Refused, result.Outcome);
         Assert.Equal(PanelRefusalReason.AccessDenied, result.Reason);
     }
 
     /// <summary>
-    /// A server address that is not a host name is a wrong server setting, raised for an account operation too and not
-    /// answered as a refusal.
+    /// A server address that is not a host name is a wrong server setting, raised for an account operation too and
+    /// not answered as a refusal.
     /// </summary>
     /// <returns>A task that completes when the check is done.</returns>
     [Fact]
     public async Task Suspend_MalformedHost_ThrowsServerSettingException()
     {
-        var server = new PanelServerConnection(1, "test-server", "bad host/path", null, null, true, null,
-            FakeHestiaPanel.AccessKey, null);
+        var server = new PanelServerConnection(
+            1, "test-server", "bad host/path", null, null, true, null, FakeHestiaPanel.AccessKey, null);
 
         await Assert.ThrowsAsync<HestiaCpServerSettingException>(
-            () => _harness.Plugin.SuspendAccountAsync(new PanelSuspendContext(server, PluginHarness.ServiceOf("acme"),
-                "overdue"), CancellationToken.None));
+            () => _harness.Plugin.SuspendAccountAsync(
+                new PanelSuspendContext(server, PluginHarness.ServiceOf("acme"), "overdue"), CancellationToken.None));
     }
 
     /// <summary>Terminating removes the account and its user.</summary>
@@ -99,8 +101,9 @@ public sealed class HestiaCpAccountOperationsTests
     {
         _harness.Panel.AddUser("acme", domain: "acme.example.test");
 
-        var result = await _harness.Plugin.TerminateAccountAsync(new PanelTerminateContext(_harness.Server,
-            PluginHarness.ServiceOf("acme"), "cancelled"), CancellationToken.None);
+        var result = await _harness.Plugin.TerminateAccountAsync(
+            new PanelTerminateContext(_harness.Server, PluginHarness.ServiceOf("acme"), "cancelled"),
+            CancellationToken.None);
 
         Assert.Equal(PanelOperationOutcome.Succeeded, result.Outcome);
         Assert.Null(_harness.Panel.FindUser("acme"));
@@ -114,8 +117,9 @@ public sealed class HestiaCpAccountOperationsTests
         _harness.Panel.AddUser("acme");
         _harness.Panel.ForcedCodes["v-delete-user"] = 10;
 
-        var result = await _harness.Plugin.TerminateAccountAsync(new PanelTerminateContext(_harness.Server,
-            PluginHarness.ServiceOf("acme"), "cancelled"), CancellationToken.None);
+        var result = await _harness.Plugin.TerminateAccountAsync(
+            new PanelTerminateContext(_harness.Server, PluginHarness.ServiceOf("acme"), "cancelled"),
+            CancellationToken.None);
 
         Assert.Equal(PanelOperationOutcome.Refused, result.Outcome);
         Assert.Equal(PanelRefusalReason.AccessDenied, result.Reason);
@@ -130,8 +134,8 @@ public sealed class HestiaCpAccountOperationsTests
         _harness.Panel.AddUser("acme", "default");
 
         var result = await _harness.Plugin.ChangePackageAsync(
-            new PanelChangePackageContext(_harness.Server, PluginHarness.ServiceOf("acme"),
-                new PanelPackage("missing")),
+            new PanelChangePackageContext(
+                _harness.Server, PluginHarness.ServiceOf("acme"), new PanelPackage("missing")),
             CancellationToken.None);
 
         Assert.Equal(PanelOperationOutcome.Refused, result.Outcome);
@@ -147,8 +151,8 @@ public sealed class HestiaCpAccountOperationsTests
         _harness.Panel.AddUser("acme", "premium");
 
         var result = await _harness.Plugin.ChangePackageAsync(
-            new PanelChangePackageContext(_harness.Server, PluginHarness.ServiceOf("acme"),
-                new PanelPackage("premium")),
+            new PanelChangePackageContext(
+                _harness.Server, PluginHarness.ServiceOf("acme"), new PanelPackage("premium")),
             CancellationToken.None);
 
         Assert.Equal(PanelOperationOutcome.AlreadyApplied, result.Outcome);
@@ -180,8 +184,9 @@ public sealed class HestiaCpAccountOperationsTests
     {
         _harness.Panel.AddUser("acme");
 
-        var result = await _harness.Plugin.ChangePasswordAsync(new PanelChangePasswordContext(_harness.Server,
-            PluginHarness.ServiceOf("acme"), "short"), CancellationToken.None);
+        var result = await _harness.Plugin.ChangePasswordAsync(
+            new PanelChangePasswordContext(_harness.Server, PluginHarness.ServiceOf("acme"), "short"),
+            CancellationToken.None);
 
         Assert.Equal(PanelOperationOutcome.Refused, result.Outcome);
         Assert.Equal(PanelRefusalReason.PasswordRejected, result.Reason);
@@ -193,8 +198,9 @@ public sealed class HestiaCpAccountOperationsTests
     [Fact]
     public async Task ChangePassword_UnknownAccount_IsNotFound()
     {
-        var result = await _harness.Plugin.ChangePasswordAsync(new PanelChangePasswordContext(_harness.Server,
-            PluginHarness.ServiceOf("ghost"), "Another-Pass-2"), CancellationToken.None);
+        var result = await _harness.Plugin.ChangePasswordAsync(
+            new PanelChangePasswordContext(_harness.Server, PluginHarness.ServiceOf("ghost"), "Another-Pass-2"),
+            CancellationToken.None);
 
         Assert.Equal(PanelOperationOutcome.NotFound, result.Outcome);
     }
@@ -206,8 +212,9 @@ public sealed class HestiaCpAccountOperationsTests
     {
         _harness.Panel.AddUser("acme");
 
-        await _harness.Plugin.ChangePasswordAsync(new PanelChangePasswordContext(_harness.Server,
-            PluginHarness.ServiceOf("acme"), "Tiny-1"), CancellationToken.None);
+        await _harness.Plugin.ChangePasswordAsync(
+            new PanelChangePasswordContext(_harness.Server, PluginHarness.ServiceOf("acme"), "Tiny-1"),
+            CancellationToken.None);
 
         Assert.NotEmpty(_harness.Logger.Lines);
         Assert.All(_harness.Logger.Lines, line => Assert.DoesNotContain("Tiny-1", line));
@@ -216,8 +223,8 @@ public sealed class HestiaCpAccountOperationsTests
     }
 
     /// <summary>
-    /// Usage is the disk and traffic figures in bytes, with no limit where the panel says unlimited, stamped with the
-    /// read time.
+    /// Usage is the disk and traffic figures in bytes, with no limit where the panel says unlimited,
+    /// stamped with the read time.
     /// </summary>
     /// <returns>A task that completes when the check is done.</returns>
     [Fact]
@@ -247,8 +254,9 @@ public sealed class HestiaCpAccountOperationsTests
     {
         _harness.Panel.AddUser("acme");
 
-        var result = await _harness.Plugin.CreateSsoLinkAsync(new PanelSsoContext(_harness.Server,
-            PluginHarness.ServiceOf("acme"), "203.0.113.5"), CancellationToken.None);
+        var result = await _harness.Plugin.CreateSsoLinkAsync(
+            new PanelSsoContext(_harness.Server, PluginHarness.ServiceOf("acme"), "203.0.113.5"),
+            CancellationToken.None);
 
         Assert.Equal(PanelOperationOutcome.NotSupported, result.Outcome);
         Assert.Null(result.Url);
@@ -264,8 +272,8 @@ public sealed class HestiaCpAccountOperationsTests
     {
         var context = new PanelSuspendContext(_harness.Server, new PanelService(7, null), "overdue");
 
-        await Assert.ThrowsAsync<ArgumentException>(() => _harness.Plugin.SuspendAccountAsync(context,
-            CancellationToken.None));
+        await Assert.ThrowsAsync<ArgumentException>(
+            () => _harness.Plugin.SuspendAccountAsync(context, CancellationToken.None));
         Assert.Empty(_harness.Panel.Commands);
     }
 }

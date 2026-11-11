@@ -6,8 +6,7 @@ namespace Innovayse.Hostpanel.Plugins.HestiaCp.Tests;
 /// <summary>
 /// What the marketplace shows for the plugin: the tags in <c>plugin.json</c> and the cover image in the
 /// <c>screenshots</c> folder that ships in the package. The marketplace refuses a package whose tags or images break
-/// its
-/// rules, so these tests fail first, in this repository, instead of at publish time.
+/// its rules, so these tests fail first, in this repository, instead of at publish time.
 /// </summary>
 public sealed partial class PluginListingTests
 {
@@ -18,8 +17,8 @@ public sealed partial class PluginListingTests
     private const int MaxImageBytes = 2 * 1024 * 1024;
 
     /// <summary>
-    /// The width every cover and screenshot of this plugin is rendered at, in pixels; the SVG sources in <c>design</c>
-    /// use the same size.
+    /// The width every cover and screenshot of this plugin is rendered at, in pixels; the SVG sources in
+    /// <c>design</c> use the same size.
     /// </summary>
     private const int ImageWidth = 1600;
 
@@ -60,22 +59,6 @@ public sealed partial class PluginListingTests
     }
 
     /// <summary>
-    /// The cover is a real WebP image inside the marketplace limits, in the folder that ships in the package.
-    /// </summary>
-    [Fact]
-    public void Cover_IsARealWebpImageWithinTheMarketplaceLimits()
-    {
-        var path = Path.Combine(RepositoryFiles.Root(), "screenshots", CoverFile);
-        var bytes = File.ReadAllBytes(path);
-        var size = WebpHeader.ReadSize(bytes);
-
-        Assert.InRange(bytes.Length, 1, MaxImageBytes);
-        Assert.NotNull(size);
-        Assert.Equal(ImageWidth, size!.Value.Width);
-        Assert.Equal(ImageHeight, size.Value.Height);
-    }
-
-    /// <summary>
     /// Every image in the screenshots folder is a real WebP inside the marketplace limits, there are at most ten, and
     /// each has its editable SVG source in the design folder.
     /// </summary>
@@ -86,6 +69,7 @@ public sealed partial class PluginListingTests
         var files = Directory.GetFiles(Path.Combine(RepositoryFiles.Root(), "screenshots"), "*.webp");
 
         Assert.InRange(files.Length, 2, maxScreenshots);
+        Assert.Contains(CoverFile, files.Select(file => Path.GetFileName(file)));
         foreach (var file in files)
         {
             var bytes = File.ReadAllBytes(file);
@@ -95,20 +79,11 @@ public sealed partial class PluginListingTests
             Assert.NotNull(size);
             Assert.Equal(ImageWidth, size!.Value.Width);
             Assert.Equal(ImageHeight, size.Value.Height);
-            Assert.True(File.Exists(Path.Combine(RepositoryFiles.Root(), "design",
-                Path.GetFileNameWithoutExtension(file) + ".svg")), file + " needs its SVG source");
+            Assert.True(
+                File.Exists(
+                    Path.Combine(RepositoryFiles.Root(), "design", Path.GetFileNameWithoutExtension(file) + ".svg")),
+                file + " needs its SVG source");
         }
     }
 
-    /// <summary>
-    /// The editable source of the cover stays in the repository, so the picture can be changed without redrawing it.
-    /// </summary>
-    [Fact]
-    public void Cover_HasItsSvgSource()
-    {
-        var path = Path.Combine(RepositoryFiles.Root(), "design", "hestiacp-cover.svg");
-
-        Assert.True(File.Exists(path));
-        Assert.Contains("<svg", File.ReadAllText(path), StringComparison.Ordinal);
-    }
 }

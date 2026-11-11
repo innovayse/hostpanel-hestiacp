@@ -22,7 +22,7 @@ public static class HestiaCpAddress
 
     /// <summary>Builds the address of the API endpoint.</summary>
     /// <param name="host">The host name or address the panel answers on.</param>
-    /// <param name="port">The saved port, or <see langword="null"/> for HestiaCP's own port, 8083.</param>
+    /// <param name="port">The saved port, or <see langword="null"/> for <see cref="DefaultPort"/>.</param>
     /// <param name="useSsl"><see langword="true"/> for HTTPS, <see langword="false"/> for plain HTTP.</param>
     /// <returns>The absolute address.</returns>
     /// <exception cref="HestiaCpServerSettingException">
@@ -38,13 +38,12 @@ public static class HestiaCpAddress
     /// Builds the address of the panel's login page: a plain address that carries no session or token.
     /// </summary>
     /// <param name="host">The host name or address the panel answers on.</param>
-    /// <param name="port">The saved port, or <see langword="null"/> for HestiaCP's own port, 8083.</param>
+    /// <param name="port">The saved port, or <see langword="null"/> for <see cref="DefaultPort"/>.</param>
     /// <param name="useSsl"><see langword="true"/> for HTTPS, <see langword="false"/> for plain HTTP.</param>
     /// <returns>The absolute address.</returns>
     /// <exception cref="HestiaCpServerSettingException">
-    /// <paramref name="host"/> is empty or is not a valid host name or address, or <paramref name="port"/> is outside
-    /// the
-    /// range of TCP ports.
+    /// <paramref name="host"/> is empty or is not a valid host name or address, or <paramref name="port"/> is
+    /// outside the range of TCP ports.
     /// </exception>
     public static string LoginUrl(string host, int? port, bool useSsl)
     {

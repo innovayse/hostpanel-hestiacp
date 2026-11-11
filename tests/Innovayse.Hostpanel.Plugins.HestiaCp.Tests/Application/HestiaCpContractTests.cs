@@ -5,8 +5,8 @@ using Innovayse.Hostpanel.Plugins.HestiaCp.Tests.Support;
 namespace Innovayse.Hostpanel.Plugins.HestiaCp.Tests.Application;
 
 /// <summary>
-/// The promises of the SDK's panel contract, checked with the SDK's own <see cref="ProvisioningContract"/> against the
-/// fake panel.
+/// The promises of the SDK's panel contract, checked with the SDK's own
+/// <see cref="ProvisioningContract"/> against the fake panel.
 /// </summary>
 public sealed class HestiaCpContractTests
 {
@@ -69,8 +69,8 @@ public sealed class HestiaCpContractTests
     public async Task ChangePackage_Repeated_IsIdempotent()
     {
         _harness.Panel.AddUser("acme", "default", "acme.example.test");
-        var context = new PanelChangePackageContext(_harness.Server, PluginHarness.ServiceOf("acme"),
-            new PanelPackage("premium"));
+        var context = new PanelChangePackageContext(
+            _harness.Server, PluginHarness.ServiceOf("acme"), new PanelPackage("premium"));
 
         await ProvisioningContract.AssertChangePackageIsIdempotentAsync(_harness.Plugin, context);
 
@@ -83,8 +83,8 @@ public sealed class HestiaCpContractTests
     public async Task ChangePassword_Repeated_IsIdempotent()
     {
         _harness.Panel.AddUser("acme", domain: "acme.example.test");
-        var context = new PanelChangePasswordContext(_harness.Server, PluginHarness.ServiceOf("acme"),
-            "Another-Pass-2");
+        var context = new PanelChangePasswordContext(
+            _harness.Server, PluginHarness.ServiceOf("acme"), "Another-Pass-2");
 
         await ProvisioningContract.AssertChangePasswordIsIdempotentAsync(_harness.Plugin, context);
 
@@ -96,8 +96,8 @@ public sealed class HestiaCpContractTests
     [Fact]
     public async Task UnknownAccount_IsAnsweredAsTheContractSays()
     {
-        await ProvisioningContract.AssertUnknownAccountIsNotFoundAsync(_harness.Plugin, _harness.AccountOf("ghost"),
-            new PanelPackage("premium"));
+        await ProvisioningContract.AssertUnknownAccountIsNotFoundAsync(
+            _harness.Plugin, _harness.AccountOf("ghost"), new PanelPackage("premium"));
     }
 
     /// <summary>The connection test answers instead of throwing, for a panel that works.</summary>
@@ -105,8 +105,8 @@ public sealed class HestiaCpContractTests
     [Fact]
     public async Task TestConnection_Reachable_Answers()
     {
-        var result = await ProvisioningContract.AssertTestConnectionAnswersAsync(_harness.Plugin,
-            new PanelTestConnectionContext(_harness.Server));
+        var result = await ProvisioningContract.AssertTestConnectionAnswersAsync(
+            _harness.Plugin, new PanelTestConnectionContext(_harness.Server));
 
         Assert.Equal(PanelConnectionOutcome.Connected, result.Outcome);
     }
@@ -118,8 +118,8 @@ public sealed class HestiaCpContractTests
     {
         _harness.Panel.Failure = new HttpRequestException("connection refused");
 
-        var result = await ProvisioningContract.AssertTestConnectionAnswersAsync(_harness.Plugin,
-            new PanelTestConnectionContext(_harness.Server));
+        var result = await ProvisioningContract.AssertTestConnectionAnswersAsync(
+            _harness.Plugin, new PanelTestConnectionContext(_harness.Server));
 
         Assert.Equal(PanelConnectionOutcome.Unreachable, result.Outcome);
     }
@@ -145,8 +145,8 @@ public sealed class HestiaCpContractTests
     {
         var context = _harness.CreateContext();
         var created = await _harness.Plugin.CreateAccountAsync(context, CancellationToken.None);
-        var sso = await _harness.Plugin.CreateSsoLinkAsync(new PanelSsoContext(_harness.Server,
-            PluginHarness.ServiceOf("acme"), null), CancellationToken.None);
+        var sso = await _harness.Plugin.CreateSsoLinkAsync(
+            new PanelSsoContext(_harness.Server, PluginHarness.ServiceOf("acme"), null), CancellationToken.None);
 
         ProvisioningContract.AssertHidesSecrets(context, PluginHarness.Password, FakeHestiaPanel.AccessKey);
         ProvisioningContract.AssertHidesSecrets(created, PluginHarness.Password, FakeHestiaPanel.AccessKey);

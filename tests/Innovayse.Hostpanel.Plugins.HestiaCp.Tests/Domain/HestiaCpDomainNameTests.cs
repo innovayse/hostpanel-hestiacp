@@ -42,7 +42,7 @@ public sealed class HestiaCpDomainNameTests
     public void IsValid_TooLong_IsFalse()
     {
         Assert.False(HestiaCpDomainName.IsValid(new string('a', 64) + ".example"));
-        Assert.False(HestiaCpDomainName.IsValid(string.Join('.', Enumerable.Repeat(new string('a', 60),
-            5)) + ".example"));
+        Assert.False(
+            HestiaCpDomainName.IsValid(string.Join('.', Enumerable.Repeat(new string('a', 60), 5)) + ".example"));
     }
 }

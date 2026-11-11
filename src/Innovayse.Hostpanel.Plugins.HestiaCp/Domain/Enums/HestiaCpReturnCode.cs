@@ -2,9 +2,8 @@ namespace Innovayse.Hostpanel.Plugins.HestiaCp.Domain.Enums;
 
 /// <summary>
 /// The answer of one HestiaCP command. The values up to <see cref="ApiAccessDenied"/> are HestiaCP's own return codes
-/// and
-/// keep their numbers, because the panel sends the number; the value 1000 is assigned by this plugin for an
-/// answer that carries no HestiaCP code.
+/// and keep their numbers, because the panel sends the number; the value 1000 is assigned by this plugin for an answer
+/// that carries no HestiaCP code.
 /// </summary>
 public enum HestiaCpReturnCode
 {

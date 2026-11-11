@@ -26,11 +26,19 @@ internal static class RepositoryFiles
             ?? throw new InvalidOperationException("The repository root was not found above the test output.");
     }
 
+    /// <summary>Gives the path of a file of the plugin project as written in the repository.</summary>
+    /// <param name="relative">The path below the project folder, with forward slashes.</param>
+    /// <returns>The full path.</returns>
+    public static string ProjectFile(string relative)
+    {
+        return Path.Combine(Root(), "src", PluginProject, relative);
+    }
+
     /// <summary>Reads the text of the manifest as written in the repository.</summary>
     /// <returns>The content of <c>plugin.json</c>.</returns>
     public static string ReadManifestText()
     {
-        return File.ReadAllText(Path.Combine(Root(), "src", PluginProject, "plugin.json"));
+        return File.ReadAllText(ProjectFile("plugin.json"));
     }
 
     /// <summary>Reads the manifest as written in the repository.</summary>

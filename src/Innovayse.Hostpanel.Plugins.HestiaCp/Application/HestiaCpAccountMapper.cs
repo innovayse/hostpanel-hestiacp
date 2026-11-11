@@ -27,7 +27,7 @@ internal static class HestiaCpAccountMapper
     /// <returns>The usage.</returns>
     public static PanelUsage ToUsage(HestiaCpUser user, DateTimeOffset readAt)
     {
-        return new PanelUsage(user.DiskUsedBytes, user.DiskLimitBytes, user.BandwidthUsedBytes,
-            user.BandwidthLimitBytes, readAt);
+        return new PanelUsage(
+            user.DiskUsedBytes, user.DiskLimitBytes, user.BandwidthUsedBytes, user.BandwidthLimitBytes, readAt);
     }
 }

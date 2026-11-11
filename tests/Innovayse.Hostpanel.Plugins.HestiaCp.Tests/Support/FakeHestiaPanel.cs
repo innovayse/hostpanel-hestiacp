@@ -7,11 +7,10 @@ namespace Innovayse.Hostpanel.Plugins.HestiaCp.Tests.Support;
 
 /// <summary>
 /// The fake HestiaCP: an HTTP handler that holds users, domains and packages in memory and answers the commands the
-/// plugin
-/// sends the way the panel's API does (a return code for <c>returncode=yes</c>, JSON for a list command, text for a
-/// failed list command). It is the outside boundary, so it is faked; everything of the plugin runs for real against it.
-/// The return codes are written as numbers here on purpose: the tests then check the plugin's own enum against the
-/// numbers the panel sends.
+/// plugin sends the way the panel's API does (a return code for <c>returncode=yes</c>, JSON for a list command, text
+/// for a failed list command). It is the outside boundary, so it is faked; everything of the plugin runs for real
+/// against it. The return codes are written as numbers here on purpose: the tests then check the plugin's own enum
+/// against the numbers the panel sends.
 /// </summary>
 internal sealed partial class FakeHestiaPanel : HttpMessageHandler
 {
@@ -54,16 +53,20 @@ internal sealed partial class FakeHestiaPanel : HttpMessageHandler
     /// <summary>Initializes the fake with the administrator and two packages.</summary>
     public FakeHestiaPanel()
     {
-        _users[AdministratorName] = new FakeHestiaUser { Role = "admin", Package = "default",
-            Email = "admin@panel.example.test" };
+        _users[AdministratorName] = new FakeHestiaUser
+        {
+            Role = "admin",
+            Package = "default",
+            Email = "admin@panel.example.test",
+        };
     }
 
     /// <summary>Gets every command received, in order.</summary>
     public List<RecordedCommand> Commands { get; } = [];
 
     /// <summary>
-    /// Gets or sets an HTTP status the fake answers to every request instead of working, or <see langword="null"/> for
-    /// normal behaviour.
+    /// Gets or sets an HTTP status the fake answers to every request instead of working, or
+    /// <see langword="null"/> for normal behaviour.
     /// </summary>
     public HttpStatusCode? ForcedStatus { get; set; }
 
@@ -71,6 +74,12 @@ internal sealed partial class FakeHestiaPanel : HttpMessageHandler
     /// Gets or sets the version the fake reports in its configuration; empty for a panel that prints none.
     /// </summary>
     public string Version { get; set; } = "1.8.12";
+
+    /// <summary>
+    /// Gets or sets the number of bytes of a streamed answer that states no length, sent to every authenticated request
+    /// instead of working, or <see langword="null"/> for normal behaviour.
+    /// </summary>
+    public long? StreamedBodyBytes { get; set; }
 
     /// <summary>
     /// Gets or sets a body the fake answers to every authenticated request instead of working, or
@@ -106,8 +115,12 @@ internal sealed partial class FakeHestiaPanel : HttpMessageHandler
     /// <returns>The user, so the test can adjust it.</returns>
     public FakeHestiaUser AddUser(string name, string package = "default", string? domain = null)
     {
-        var user = new FakeHestiaUser { Package = package, Email = name + "@client.example.test",
-            Password = "Initial-Pass-1" };
+        var user = new FakeHestiaUser
+        {
+            Package = package,
+            Email = name + "@client.example.test",
+            Password = "Initial-Pass-1",
+        };
         if (domain is not null)
         {
             user.Domains.Add(domain);
@@ -141,8 +154,8 @@ internal sealed partial class FakeHestiaPanel : HttpMessageHandler
     /// <param name="request">The request.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>The panel's answer.</returns>
-    protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,
-        CancellationToken cancellationToken)
+    protected override async Task<HttpResponseMessage> SendAsync(
+        HttpRequestMessage request, CancellationToken cancellationToken)
     {
         var body = request.Content is null ? string.Empty : await request.Content.ReadAsStringAsync(cancellationToken);
         var form = HttpUtility.ParseQueryString(body);
@@ -176,13 +189,18 @@ internal sealed partial class FakeHestiaPanel : HttpMessageHandler
             return Reply(HttpStatusCode.Unauthorized, "Error: authentication failed");
         }
 
+        if (StreamedBodyBytes is { } streamed)
+        {
+            return new HttpResponseMessage(HttpStatusCode.OK) { Content = new UnknownLengthContent(streamed) };
+        }
+
         if (ForcedBody is { } forcedBody)
         {
             return Reply(HttpStatusCode.OK, forcedBody);
         }
 
-        var (code, json) = ForcedCodes.TryGetValue(command, out var forced) ? (forced, null) : Execute(command,
-            arguments);
+        var (code, json) = ForcedCodes.TryGetValue(command, out var forced) ? (forced, null) : Execute(
+            command, arguments);
         if (returnCodeOnly)
         {
             return Reply(HttpStatusCode.OK, code.ToString(System.Globalization.CultureInfo.InvariantCulture));
@@ -218,10 +236,17 @@ internal sealed partial class FakeHestiaPanel : HttpMessageHandler
             "v-list-user" => ListUserCommand(args[0]),
             "v-list-users" => (Ok, Serialize(_users.ToDictionary(pair => pair.Key, pair => UserObject(pair.Value)))),
             "v-list-web-domains" => ListDomainsCommand(args[0]),
-            "v-list-user-packages" => (Ok, Serialize(_packages.ToDictionary(name => name, _ => new Dictionary<string,
-                string> { ["WEB_TEMPLATE"] = "default" }))),
-            "v-list-sys-config" => (Ok, Serialize(new Dictionary<string, Dictionary<string,
-                string>> { ["config"] = new() { ["VERSION"] = Version } })),
+            "v-list-user-packages" => (
+                Ok,
+                Serialize(
+                    _packages.ToDictionary(
+                        name => name, _ => new Dictionary<string, string> { ["WEB_TEMPLATE"] = "default" }))),
+            "v-list-sys-config" => (
+                Ok,
+                Serialize(
+                    new Dictionary<string,
+                    Dictionary<string,
+                    string>> { ["config"] = new() { ["VERSION"] = Version } })),
             _ => (InvalidObject, null),
         };
     }
@@ -359,8 +384,11 @@ internal sealed partial class FakeHestiaPanel : HttpMessageHandler
     private (int Code, string? Json) ListDomainsCommand(string name)
     {
         return _users.TryGetValue(name, out var user)
-            ? (Ok, Serialize(user.Domains.ToDictionary(domain => domain, _ => new Dictionary<string,
-                string> { ["IP"] = "192.0.2.10" })))
+            ? (
+                Ok,
+                Serialize(
+                    user.Domains.ToDictionary(
+                        domain => domain, _ => new Dictionary<string, string> { ["IP"] = "192.0.2.10" })))
             : (NotExist, null);
     }
 

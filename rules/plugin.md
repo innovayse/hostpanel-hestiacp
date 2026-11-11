@@ -14,6 +14,7 @@ src/Innovayse.Hostpanel.Plugins.<Name>/
   plugin.json                  the manifest the host reads
   Domain/                      pure rules and value types: return codes, units, addresses, account values
     Enums/                     the enums, with explicit values where they are stored or sent
+    Exceptions/                typed failures of Domain rules, such as a server setting that cannot name a panel
   Application/                 the entry point (<Name>ProvisioningPlugin) and the behaviour it orchestrates
     Interfaces/                ports: the calls the plugin makes to the vendor, as I<Name>Api
   Infrastructure/              everything that touches the outside world

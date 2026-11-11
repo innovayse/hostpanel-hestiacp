@@ -11,28 +11,28 @@ public static class HestiaCpReturnCodes
     /// </summary>
     /// <param name="body">The answer body.</param>
     /// <returns>
-    /// The code; <see cref="HestiaCpReturnCode.Unrecognized"/> for a whole number that is not a HestiaCP code; or
-    /// <see langword="null"/> when the body is not a whole number, which means the server is not answering as HestiaCP.
+    /// The code together with the number as printed, so a message can name the real number; the code is
+    /// <see cref="HestiaCpReturnCode.Unrecognized"/> for a whole number that is not a HestiaCP code. It is
+    /// <see langword="null"/> when the body is not a whole number that fits in 32 bits (at most ten digits), which
+    /// means the server is not answering as HestiaCP.
     /// </returns>
-    public static HestiaCpReturnCode? TryParse(string? body)
+    public static (HestiaCpReturnCode Code, int Number)? TryParse(string? body)
     {
         if (!int.TryParse(body?.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out var number))
         {
             return null;
         }
 
-        var code = (HestiaCpReturnCode)number;
-        return number < (int)HestiaCpReturnCode.Unrecognized
-            && Enum.IsDefined(code) ? code : HestiaCpReturnCode.Unrecognized;
+        var isDocumented = number < (int)HestiaCpReturnCode.Unrecognized && Enum.IsDefined((HestiaCpReturnCode)number);
+        return (isDocumented ? (HestiaCpReturnCode)number : HestiaCpReturnCode.Unrecognized, number);
     }
 
     /// <summary>
-    /// Tells whether a code is an outcome of the command itself, which the plugin answers to the host: success, an
-    /// object
-    /// that is missing, present or already in the wanted state, an input the panel refuses, a limit, or a key without
-    /// the
-    /// permission. Every other code (a busy or broken server, a disabled subsystem, a disabled or refused API, an
-    /// object in use, a number nobody documents) says nothing about the account and is raised, so the host retries.
+    /// Tells whether a code is an outcome of the command itself, which the plugin answers to the host: success,
+    /// an object that is missing, present or already in the wanted state, an input the panel refuses, a limit,
+    /// or a key without the permission. Every other code (a busy or broken server, a disabled subsystem, a
+    /// disabled or refused API, an object in use, a number nobody documents) says nothing about the account and
+    /// is raised, so the host retries.
     /// </summary>
     /// <param name="code">The code.</param>
     /// <returns><see langword="true"/> for an outcome the plugin reports.</returns>

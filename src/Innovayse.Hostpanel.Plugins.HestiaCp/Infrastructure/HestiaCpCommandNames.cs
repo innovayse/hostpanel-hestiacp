@@ -28,8 +28,8 @@ internal static class HestiaCpCommandNames
             HestiaCpCommand.ListWebDomains => "v-list-web-domains",
             HestiaCpCommand.ListUserPackages => "v-list-user-packages",
             HestiaCpCommand.ListSysConfig => "v-list-sys-config",
-            _ => throw new ArgumentOutOfRangeException(nameof(command), command,
-                "Not a HestiaCP command of this plugin."),
+            _ => throw new ArgumentOutOfRangeException(
+                nameof(command), command, "Not a HestiaCP command of this plugin."),
         };
     }
 }

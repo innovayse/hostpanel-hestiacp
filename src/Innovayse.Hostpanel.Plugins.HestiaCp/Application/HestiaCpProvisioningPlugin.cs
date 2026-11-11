@@ -18,10 +18,9 @@ namespace Innovayse.Hostpanel.Plugins.HestiaCp.Application;
 /// <remarks>
 /// Every operation honours the idempotency promises of <see cref="IProvisioningPanelPlugin"/>: a refusal that means the
 /// wanted state is already reached (the user exists, is suspended, is gone) is answered from what the panel then holds.
-/// HestiaCP has no command that issues a sign-in link, so single sign on is answered as not supported, never faked.
-/// A panel failure that says nothing about the account (busy, broken, a disabled API, a rejected key) is thrown, so the
-/// host
-/// retries, and is never turned into a refusal.
+/// HestiaCP has no command that issues a sign-in link, so single sign on is answered as not supported, never faked. A
+/// panel failure that says nothing about the account (busy, broken, a disabled API, a rejected key) is thrown, so the
+/// host retries, and is never turned into a refusal.
 /// </remarks>
 public sealed class HestiaCpProvisioningPlugin : IProvisioningPanelPlugin
 {
@@ -37,6 +36,9 @@ public sealed class HestiaCpProvisioningPlugin : IProvisioningPanelPlugin
     /// <summary>Initializes the plugin; called by the plugin activator through its public constructor.</summary>
     /// <param name="transport">The host's transport, the only way the plugin reaches a panel.</param>
     /// <param name="logger">Structured logger.</param>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="transport"/> or <paramref name="logger"/> is <see langword="null"/>.
+    /// </exception>
     public HestiaCpProvisioningPlugin(IPanelTransport transport, ILogger<HestiaCpProvisioningPlugin> logger)
         : this(transport, logger, TimeProvider.System)
     {
@@ -44,14 +46,14 @@ public sealed class HestiaCpProvisioningPlugin : IProvisioningPanelPlugin
 
     /// <summary>
     /// Test seam: initializes the plugin with an explicit clock. Internal on purpose, so the activator only ever sees
-    /// the
-    /// public constructor (a bare clock is not something the host registers for plugins).
+    /// the public constructor (a bare clock is not something the host registers for plugins).
     /// </summary>
     /// <param name="transport">The host's transport, the only way the plugin reaches a panel.</param>
     /// <param name="logger">Structured logger.</param>
     /// <param name="time">The clock the usage read time comes from.</param>
-    internal HestiaCpProvisioningPlugin(IPanelTransport transport, ILogger<HestiaCpProvisioningPlugin> logger,
-        TimeProvider time)
+    /// <exception cref="ArgumentNullException">A dependency is <see langword="null"/>.</exception>
+    internal HestiaCpProvisioningPlugin(
+        IPanelTransport transport, ILogger<HestiaCpProvisioningPlugin> logger, TimeProvider time)
     {
         ArgumentNullException.ThrowIfNull(transport);
         ArgumentNullException.ThrowIfNull(logger);
@@ -92,8 +94,8 @@ public sealed class HestiaCpProvisioningPlugin : IProvisioningPanelPlugin
 
         // The package is not read first: a retry must not be refused because the package left the list after the user
         // was made. The panel answers an unknown package itself.
-        var added = await _api.AddUserAsync(server, context.Username, context.Password, email, context.Package.Name,
-            context.Client.Name, ct);
+        var added = await _api.AddUserAsync(
+            server, context.Username, context.Password, email, context.Package.Name, context.Client.Name, ct);
         if (added == HestiaCpReturnCode.Exists)
         {
             return await ExistingAccountAsync(context, loginUrl, ct);
@@ -101,8 +103,9 @@ public sealed class HestiaCpProvisioningPlugin : IProvisioningPanelPlugin
 
         if (added != HestiaCpReturnCode.Ok)
         {
-            return PanelCreateResult.Refused(Refusal(nameof(CreateAccountAsync), server, context.Service, added,
-                HestiaCpRefusals.ForNewUser(added)));
+            return PanelCreateResult.Refused(
+                Refusal(
+                    nameof(CreateAccountAsync), server, context.Service, added, HestiaCpRefusals.ForNewUser(added)));
         }
 
         var domain = await _api.AddWebDomainAsync(server, context.Username, context.DomainName, ct);
@@ -119,11 +122,12 @@ public sealed class HestiaCpProvisioningPlugin : IProvisioningPanelPlugin
                     server.ServerId,
                     removed);
                 throw new InvalidOperationException(
-                    "The account could not be rolled back after the domain was refused, so its state on the panel is unknown.");
+                    "The account could not be rolled back after the domain was refused, so its state is unknown.");
             }
 
-            return PanelCreateResult.Refused(Refusal(nameof(CreateAccountAsync), server, context.Service, domain,
-                HestiaCpRefusals.ForDomain(domain)));
+            return PanelCreateResult.Refused(
+                Refusal(
+                    nameof(CreateAccountAsync), server, context.Service, domain, HestiaCpRefusals.ForDomain(domain)));
         }
 
         return PanelCreateResult.Created(context.Username, loginUrl);
@@ -147,8 +151,13 @@ public sealed class HestiaCpProvisioningPlugin : IProvisioningPanelPlugin
             case HestiaCpReturnCode.NotExist:
                 return PanelActionResult.NotFound();
             default:
-                return PanelActionResult.Refused(Refusal(nameof(SuspendAccountAsync), context.Server, context.Service,
-                    code, HestiaCpRefusals.ForOther(code)));
+                return PanelActionResult.Refused(
+                    Refusal(
+                        nameof(SuspendAccountAsync),
+                        context.Server,
+                        context.Service,
+                        code,
+                        HestiaCpRefusals.ForOther(code)));
         }
     }
 
@@ -170,8 +179,13 @@ public sealed class HestiaCpProvisioningPlugin : IProvisioningPanelPlugin
             case HestiaCpReturnCode.NotExist:
                 return PanelActionResult.NotFound();
             default:
-                return PanelActionResult.Refused(Refusal(nameof(UnsuspendAccountAsync), context.Server, context.Service,
-                    code, HestiaCpRefusals.ForOther(code)));
+                return PanelActionResult.Refused(
+                    Refusal(
+                        nameof(UnsuspendAccountAsync),
+                        context.Server,
+                        context.Service,
+                        code,
+                        HestiaCpRefusals.ForOther(code)));
         }
     }
 
@@ -197,8 +211,13 @@ public sealed class HestiaCpProvisioningPlugin : IProvisioningPanelPlugin
                 var lookup = await _api.GetUserAsync(context.Server, userName, ct);
                 return lookup.Code == HestiaCpReturnCode.NotExist
                     ? PanelActionResult.AlreadyDone()
-                    : PanelActionResult.Refused(Refusal(nameof(TerminateAccountAsync), context.Server, context.Service,
-                        code, HestiaCpRefusals.ForOther(code)));
+                    : PanelActionResult.Refused(
+                        Refusal(
+                            nameof(TerminateAccountAsync),
+                            context.Server,
+                            context.Service,
+                            code,
+                            HestiaCpRefusals.ForOther(code)));
         }
     }
 
@@ -221,8 +240,13 @@ public sealed class HestiaCpProvisioningPlugin : IProvisioningPanelPlugin
         {
             return user.Code == HestiaCpReturnCode.NotExist
                 ? PanelActionResult.NotFound()
-                : PanelActionResult.Refused(Refusal(nameof(ChangePackageAsync), context.Server, context.Service,
-                    user.Code, HestiaCpRefusals.ForOther(user.Code)));
+                : PanelActionResult.Refused(
+                    Refusal(
+                        nameof(ChangePackageAsync),
+                        context.Server,
+                        context.Service,
+                        user.Code,
+                        HestiaCpRefusals.ForOther(user.Code)));
         }
 
         // Answered before the package list is read: an account already on the package stays done even when the list no
@@ -235,8 +259,13 @@ public sealed class HestiaCpProvisioningPlugin : IProvisioningPanelPlugin
         var packages = await _api.ListPackagesAsync(context.Server, ct);
         if (!packages.TryGet(out var names))
         {
-            return PanelActionResult.Refused(Refusal(nameof(ChangePackageAsync), context.Server, context.Service,
-                packages.Code, HestiaCpRefusals.ForOther(packages.Code)));
+            return PanelActionResult.Refused(
+                Refusal(
+                    nameof(ChangePackageAsync),
+                    context.Server,
+                    context.Service,
+                    packages.Code,
+                    HestiaCpRefusals.ForOther(packages.Code)));
         }
 
         if (!names.Contains(package, StringComparer.Ordinal))
@@ -247,8 +276,13 @@ public sealed class HestiaCpProvisioningPlugin : IProvisioningPanelPlugin
         var code = await _api.ChangePackageAsync(context.Server, userName, package, ct);
         return code == HestiaCpReturnCode.Ok
             ? PanelActionResult.Done()
-            : PanelActionResult.Refused(Refusal(nameof(ChangePackageAsync), context.Server, context.Service, code,
-                HestiaCpRefusals.ForPackage(code)));
+            : PanelActionResult.Refused(
+                Refusal(
+                    nameof(ChangePackageAsync),
+                    context.Server,
+                    context.Service,
+                    code,
+                    HestiaCpRefusals.ForPackage(code)));
     }
 
     /// <inheritdoc/>
@@ -272,15 +306,20 @@ public sealed class HestiaCpProvisioningPlugin : IProvisioningPanelPlugin
             case HestiaCpReturnCode.NotExist:
                 return PanelActionResult.NotFound();
             default:
-                return PanelActionResult.Refused(Refusal(nameof(ChangePasswordAsync), context.Server, context.Service,
-                    code, HestiaCpRefusals.ForPassword(code)));
+                return PanelActionResult.Refused(
+                    Refusal(
+                        nameof(ChangePasswordAsync),
+                        context.Server,
+                        context.Service,
+                        code,
+                        HestiaCpRefusals.ForPassword(code)));
         }
     }
 
     /// <inheritdoc/>
     /// <remarks>
-    /// HestiaCP offers no API command that signs a user in; its "login as user" works only inside an administrator's
-    /// own browser session.
+    /// HestiaCP offers no API command that signs a user in; its "login as user" works only inside an
+    /// administrator's own browser session.
     /// </remarks>
     public Task<PanelSsoResult> CreateSsoLinkAsync(PanelSsoContext context, CancellationToken ct)
     {
@@ -303,13 +342,18 @@ public sealed class HestiaCpProvisioningPlugin : IProvisioningPanelPlugin
 
         return user.Code == HestiaCpReturnCode.NotExist
             ? PanelUsageResult.NotFound()
-            : PanelUsageResult.Refused(Refusal(nameof(GetUsageAsync), context.Server, context.Service, user.Code,
-                HestiaCpRefusals.ForOther(user.Code)));
+            : PanelUsageResult.Refused(
+                Refusal(
+                    nameof(GetUsageAsync),
+                    context.Server,
+                    context.Service,
+                    user.Code,
+                    HestiaCpRefusals.ForOther(user.Code)));
     }
 
     /// <inheritdoc/>
-    public async Task<PanelConnectionTestResult> TestConnectionAsync(PanelTestConnectionContext context,
-        CancellationToken ct)
+    public async Task<PanelConnectionTestResult> TestConnectionAsync(
+        PanelTestConnectionContext context, CancellationToken ct)
     {
         var server = context.Server;
         if (string.IsNullOrWhiteSpace(server.AccessHash))
@@ -322,16 +366,18 @@ public sealed class HestiaCpProvisioningPlugin : IProvisioningPanelPlugin
             var users = await _api.ListUsersAsync(server, ct);
             if (!users.TryGet(out var accounts))
             {
-                _logger.LogWarning("Connection test of server {ServerId} answered {ReturnCode}", server.ServerId,
-                    users.Code);
+                _logger.LogWarning(
+                    "Connection test of server {ServerId} answered {ReturnCode}", server.ServerId, users.Code);
                 return PanelConnectionTestResult.Failed(ConnectionOutcome(users.Code));
             }
 
             var version = await _api.GetVersionAsync(server, ct);
             if (!version.TryGet(out var versionText))
             {
-                _logger.LogWarning("Connection test of server {ServerId} answered {ReturnCode} reading the version",
-                    server.ServerId, version.Code);
+                _logger.LogWarning(
+                    "Connection test of server {ServerId} answered {ReturnCode} reading the version",
+                    server.ServerId,
+                    version.Code);
                 return PanelConnectionTestResult.Failed(ConnectionOutcome(version.Code));
             }
 
@@ -343,16 +389,16 @@ public sealed class HestiaCpProvisioningPlugin : IProvisioningPanelPlugin
         {
             // The panel does not accept the saved key: that is a failed authentication, whatever the status or code
             // that said so.
-            _logger.LogWarning("Connection test of server {ServerId} was refused: {Reason}", server.ServerId,
-                exception.Message);
+            _logger.LogWarning(
+                "Connection test of server {ServerId} was refused: {Reason}", server.ServerId, exception.Message);
             return PanelConnectionTestResult.Failed(PanelConnectionOutcome.AuthenticationFailed);
         }
         catch (Exception exception) when (!ct.IsCancellationRequested)
         {
             // The test exists to answer "can the host reach the panel": a refused address, a timeout or a foreign
             // answer is that answer.
-            _logger.LogWarning(exception, "Connection test of server {ServerId} could not reach the panel",
-                server.ServerId);
+            _logger.LogWarning(
+                exception, "Connection test of server {ServerId} could not reach the panel", server.ServerId);
             return PanelConnectionTestResult.Failed(PanelConnectionOutcome.Unreachable);
         }
     }
@@ -367,8 +413,8 @@ public sealed class HestiaCpProvisioningPlugin : IProvisioningPanelPlugin
         var users = await _api.ListUsersAsync(context.Server, ct);
         if (!users.TryGet(out var found))
         {
-            _logger.LogWarning("Listing accounts of server {ServerId} answered {ReturnCode}", context.Server.ServerId,
-                users.Code);
+            _logger.LogWarning(
+                "Listing accounts of server {ServerId} answered {ReturnCode}", context.Server.ServerId, users.Code);
             return PanelAccountListResult.Refused(HestiaCpRefusals.ForOther(users.Code));
         }
 
@@ -383,27 +429,30 @@ public sealed class HestiaCpProvisioningPlugin : IProvisioningPanelPlugin
 
     /// <summary>
     /// Answers a create for a user name the panel already holds: reads the account and completes it when an earlier
-    /// attempt
-    /// stopped before the domain.
+    /// attempt stopped before the domain.
     /// </summary>
     /// <remarks>
-    /// The host chooses the user name and passes the same one on every attempt of a service, so a user with that name
-    /// is
-    /// taken to be this account; the plugin does not compare owners, because the panel keeps none besides the e-mail
-    /// address.
+    /// The host chooses the user name and passes the same one on every attempt of a service, so a user with that
+    /// name is taken to be this account; the plugin does not compare owners, because the panel keeps none
+    /// besides the e-mail address.
     /// </remarks>
     /// <param name="context">The create being repeated.</param>
     /// <param name="loginUrl">The address of the panel's login page.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>The existing account, or a refusal when it cannot be read or completed.</returns>
-    private async Task<PanelCreateResult> ExistingAccountAsync(PanelCreateAccountContext context, string loginUrl,
-        CancellationToken ct)
+    private async Task<PanelCreateResult> ExistingAccountAsync(
+        PanelCreateAccountContext context, string loginUrl, CancellationToken ct)
     {
         var domains = await _api.ListWebDomainsAsync(context.Server, context.Username, ct);
         if (!domains.TryGet(out var names))
         {
-            return PanelCreateResult.Refused(Refusal(nameof(CreateAccountAsync), context.Server, context.Service,
-                domains.Code, HestiaCpRefusals.ForOther(domains.Code)));
+            return PanelCreateResult.Refused(
+                Refusal(
+                    nameof(CreateAccountAsync),
+                    context.Server,
+                    context.Service,
+                    domains.Code,
+                    HestiaCpRefusals.ForOther(domains.Code)));
         }
 
         var existing = names.FirstOrDefault();
@@ -412,8 +461,13 @@ public sealed class HestiaCpProvisioningPlugin : IProvisioningPanelPlugin
             var added = await _api.AddWebDomainAsync(context.Server, context.Username, context.DomainName, ct);
             if (added != HestiaCpReturnCode.Ok)
             {
-                return PanelCreateResult.Refused(Refusal(nameof(CreateAccountAsync), context.Server, context.Service,
-                    added, HestiaCpRefusals.ForDomain(added)));
+                return PanelCreateResult.Refused(
+                    Refusal(
+                        nameof(CreateAccountAsync),
+                        context.Server,
+                        context.Service,
+                        added,
+                        HestiaCpRefusals.ForDomain(added)));
             }
 
             existing = context.DomainName;
@@ -452,18 +506,21 @@ public sealed class HestiaCpProvisioningPlugin : IProvisioningPanelPlugin
 
         // The client's name is optional; one that cannot be sent is refused rather than changed, and so is a contact
         // address that cannot be sent.
-        var nameUnsendable = !string.IsNullOrEmpty(context.Client.Name)
-            && !HestiaCpArgument.IsSendable(context.Client.Name);
+        var nameUnsendable = !string.IsNullOrEmpty(context.Client.Name) && !HestiaCpArgument.IsSendable(
+            context.Client.Name);
         return nameUnsendable || !HestiaCpArgument.IsSendable(email) ? PanelRefusalReason.Other : null;
     }
 
     /// <summary>Reads the account reference of a service whose account exists.</summary>
     /// <param name="service">The service.</param>
     /// <param name="reference">The user name the create returned, when it can be sent to the panel.</param>
-    /// <returns><see langword="true"/> when <paramref name="reference"/> is set; <see langword="false"/> when the
-    /// reference holds a control character, so it names no account the panel could hold.</returns>
-    /// <exception cref="ArgumentException">The service has no reference, which the host sets for every operation except
-    /// a create.</exception>
+    /// <returns>
+    /// <see langword="true"/> when <paramref name="reference"/> is set; <see langword="false"/> when the reference
+    /// holds a control character, so it names no account the panel could hold.
+    /// </returns>
+    /// <exception cref="ArgumentException">
+    /// The service has no reference, which the host sets for every operation except a create.
+    /// </exception>
     private static bool TryReference(PanelService service, [NotNullWhen(true)] out string? reference)
     {
         if (string.IsNullOrWhiteSpace(service.ProvisioningRef))
@@ -495,11 +552,19 @@ public sealed class HestiaCpProvisioningPlugin : IProvisioningPanelPlugin
     /// <param name="code">The return code the panel answered.</param>
     /// <param name="reason">The reason to hand to the host.</param>
     /// <returns><paramref name="reason"/>, unchanged.</returns>
-    private PanelRefusalReason Refusal(string operation, PanelServerConnection server, PanelService service,
-        HestiaCpReturnCode code, PanelRefusalReason reason)
+    private PanelRefusalReason Refusal(
+        string operation,
+        PanelServerConnection server,
+        PanelService service,
+        HestiaCpReturnCode code,
+        PanelRefusalReason reason)
     {
-        _logger.LogWarning("{Operation} for service {ServiceId} on server {ServerId} was refused with {ReturnCode}",
-            operation, service.ServiceId, server.ServerId, code);
+        _logger.LogWarning(
+            "{Operation} for service {ServiceId} on server {ServerId} was refused with {ReturnCode}",
+            operation,
+            service.ServiceId,
+            server.ServerId,
+            code);
         return reason;
     }
 }

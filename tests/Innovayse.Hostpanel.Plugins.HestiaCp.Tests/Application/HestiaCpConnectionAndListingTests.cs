@@ -23,8 +23,8 @@ public sealed class HestiaCpConnectionAndListingTests
         _harness.Panel.AddUser("acme");
         _harness.Panel.AddUser("beta");
 
-        var result = await _harness.Plugin.TestConnectionAsync(new PanelTestConnectionContext(_harness.Server),
-            CancellationToken.None);
+        var result = await _harness.Plugin.TestConnectionAsync(
+            new PanelTestConnectionContext(_harness.Server), CancellationToken.None);
 
         Assert.Equal(PanelConnectionOutcome.Connected, result.Outcome);
         Assert.Equal("1.8.12", result.Version);
@@ -65,8 +65,8 @@ public sealed class HestiaCpConnectionAndListingTests
     {
         _harness.Panel.ForcedStatus = HttpStatusCode.NotFound;
 
-        var result = await _harness.Plugin.TestConnectionAsync(new PanelTestConnectionContext(_harness.Server),
-            CancellationToken.None);
+        var result = await _harness.Plugin.TestConnectionAsync(
+            new PanelTestConnectionContext(_harness.Server), CancellationToken.None);
 
         Assert.Equal(PanelConnectionOutcome.Unreachable, result.Outcome);
     }
@@ -76,11 +76,11 @@ public sealed class HestiaCpConnectionAndListingTests
     [Fact]
     public async Task TestConnection_MalformedHost_IsUnreachable()
     {
-        var server = new PanelServerConnection(1, "test-server", "bad host/path", null, null, true, null,
-            FakeHestiaPanel.AccessKey, null);
+        var server = new PanelServerConnection(
+            1, "test-server", "bad host/path", null, null, true, null, FakeHestiaPanel.AccessKey, null);
 
-        var result = await _harness.Plugin.TestConnectionAsync(new PanelTestConnectionContext(server),
-            CancellationToken.None);
+        var result = await _harness.Plugin.TestConnectionAsync(
+            new PanelTestConnectionContext(server), CancellationToken.None);
 
         Assert.Equal(PanelConnectionOutcome.Unreachable, result.Outcome);
     }
@@ -93,13 +93,14 @@ public sealed class HestiaCpConnectionAndListingTests
         using var cancelled = new CancellationTokenSource();
         await cancelled.CancelAsync();
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(()
-            => _harness.Plugin.TestConnectionAsync(new PanelTestConnectionContext(_harness.Server), cancelled.Token));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => _harness.Plugin.TestConnectionAsync(
+                new PanelTestConnectionContext(_harness.Server), cancelled.Token));
     }
 
     /// <summary>
-    /// The listing holds hosting accounts only, in a stable order, with their state, package and login page; there is
-    /// one page.
+    /// The listing holds hosting accounts only, in a stable order, with their state, package and login
+    /// page; there is one page.
     /// </summary>
     /// <returns>A task that completes when the check is done.</returns>
     [Fact]
@@ -108,8 +109,8 @@ public sealed class HestiaCpConnectionAndListingTests
         _harness.Panel.AddUser("beta", "premium").Suspended = true;
         _harness.Panel.AddUser("acme", "default");
 
-        var result = await _harness.Plugin.ListAccountsAsync(new PanelListAccountsContext(_harness.Server, null),
-            CancellationToken.None);
+        var result = await _harness.Plugin.ListAccountsAsync(
+            new PanelListAccountsContext(_harness.Server, null), CancellationToken.None);
 
         Assert.Equal(PanelOperationOutcome.Succeeded, result.Outcome);
         Assert.Null(result.NextCursor);
@@ -126,8 +127,8 @@ public sealed class HestiaCpConnectionAndListingTests
     public async Task ListAccounts_WrongKey_ThrowsAccessRejected()
     {
         await Assert.ThrowsAsync<HestiaCpAccessRejectedException>(
-            () => _harness.Plugin.ListAccountsAsync(new PanelListAccountsContext(PluginHarness.Connection("OTHER:key"),
-                null), CancellationToken.None));
+            () => _harness.Plugin.ListAccountsAsync(
+                new PanelListAccountsContext(PluginHarness.Connection("OTHER:key"), null), CancellationToken.None));
     }
 
     /// <summary>
@@ -143,15 +144,15 @@ public sealed class HestiaCpConnectionAndListingTests
     {
         _harness.Panel.ForcedCodes["v-list-users"] = code;
 
-        var result = await _harness.Plugin.TestConnectionAsync(new PanelTestConnectionContext(_harness.Server),
-            CancellationToken.None);
+        var result = await _harness.Plugin.TestConnectionAsync(
+            new PanelTestConnectionContext(_harness.Server), CancellationToken.None);
 
         Assert.Equal(PanelConnectionOutcome.AuthenticationFailed, result.Outcome);
     }
 
     /// <summary>
-    /// A failure reading the version fails the test with the code's meaning, instead of reporting a connection without
-    /// a version.
+    /// A failure reading the version fails the test with the code's meaning, instead of reporting a
+    /// connection without a version.
     /// </summary>
     /// <param name="code">The return code the panel answers to the version read.</param>
     /// <param name="expected">The outcome the test reports.</param>
@@ -164,8 +165,8 @@ public sealed class HestiaCpConnectionAndListingTests
     {
         _harness.Panel.ForcedCodes["v-list-sys-config"] = code;
 
-        var result = await _harness.Plugin.TestConnectionAsync(new PanelTestConnectionContext(_harness.Server),
-            CancellationToken.None);
+        var result = await _harness.Plugin.TestConnectionAsync(
+            new PanelTestConnectionContext(_harness.Server), CancellationToken.None);
 
         Assert.Equal(expected, result.Outcome);
         Assert.Null(result.Version);
@@ -178,8 +179,8 @@ public sealed class HestiaCpConnectionAndListingTests
     {
         _harness.Panel.ForcedStatus = HttpStatusCode.ServiceUnavailable;
 
-        var result = await _harness.Plugin.TestConnectionAsync(new PanelTestConnectionContext(_harness.Server),
-            CancellationToken.None);
+        var result = await _harness.Plugin.TestConnectionAsync(
+            new PanelTestConnectionContext(_harness.Server), CancellationToken.None);
 
         Assert.Equal(PanelConnectionOutcome.Unreachable, result.Outcome);
     }
@@ -195,8 +196,8 @@ public sealed class HestiaCpConnectionAndListingTests
             _harness.Panel.AddUser("user" + index.ToString("D4", System.Globalization.CultureInfo.InvariantCulture));
         }
 
-        var result = await _harness.Plugin.ListAccountsAsync(new PanelListAccountsContext(_harness.Server, null),
-            CancellationToken.None);
+        var result = await _harness.Plugin.ListAccountsAsync(
+            new PanelListAccountsContext(_harness.Server, null), CancellationToken.None);
 
         Assert.Equal(PanelOperationOutcome.Succeeded, result.Outcome);
         Assert.Equal(count, result.Accounts.Count);
@@ -211,8 +212,8 @@ public sealed class HestiaCpConnectionAndListingTests
     {
         _harness.Panel.Version = string.Empty;
 
-        var result = await _harness.Plugin.TestConnectionAsync(new PanelTestConnectionContext(_harness.Server),
-            CancellationToken.None);
+        var result = await _harness.Plugin.TestConnectionAsync(
+            new PanelTestConnectionContext(_harness.Server), CancellationToken.None);
 
         Assert.Equal(PanelConnectionOutcome.Connected, result.Outcome);
         Assert.Null(result.Version);
@@ -226,10 +227,10 @@ public sealed class HestiaCpConnectionAndListingTests
         _harness.Panel.AddUser("boss").Role = "ADMIN";
         _harness.Panel.AddUser("acme");
 
-        var list = await _harness.Plugin.ListAccountsAsync(new PanelListAccountsContext(_harness.Server, null),
-            CancellationToken.None);
-        var test = await _harness.Plugin.TestConnectionAsync(new PanelTestConnectionContext(_harness.Server),
-            CancellationToken.None);
+        var list = await _harness.Plugin.ListAccountsAsync(
+            new PanelListAccountsContext(_harness.Server, null), CancellationToken.None);
+        var test = await _harness.Plugin.TestConnectionAsync(
+            new PanelTestConnectionContext(_harness.Server), CancellationToken.None);
 
         Assert.Equal(new[] { "acme" }, list.Accounts.Select(account => account.ProvisioningRef).ToArray());
         Assert.Equal(1, test.AccountCount);
@@ -244,8 +245,8 @@ public sealed class HestiaCpConnectionAndListingTests
     {
         var server = PluginHarness.Connection(FakeHestiaPanel.AccessKey) with { Port = 0 };
 
-        var result = await _harness.Plugin.TestConnectionAsync(new PanelTestConnectionContext(server),
-            CancellationToken.None);
+        var result = await _harness.Plugin.TestConnectionAsync(
+            new PanelTestConnectionContext(server), CancellationToken.None);
 
         Assert.Equal(PanelConnectionOutcome.Unreachable, result.Outcome);
     }

@@ -35,16 +35,22 @@ public sealed class HestiaCpApiClientTests
     [Fact]
     public async Task AddUserAsync_SendsKeyCommandAndArgumentsInTheBodyOnly()
     {
-        var code = await _client.AddUserAsync(_server, "acme", "Secret-Pass-1", "owner@client.example.test", "default",
-            "Acme Owner", CancellationToken.None);
+        var code = await _client.AddUserAsync(
+            _server,
+            "acme",
+            "Secret-Pass-1",
+            "owner@client.example.test",
+            "default",
+            "Acme Owner",
+            CancellationToken.None);
 
         Assert.Equal(HestiaCpReturnCode.Ok, code);
         var sent = Assert.Single(_panel.Commands);
         Assert.Equal("https://panel.example.test:8083/api/", sent.Uri.AbsoluteUri);
         Assert.Equal(string.Empty, sent.Uri.Query);
         Assert.Equal("v-add-user", sent.Command);
-        Assert.Equal(new[] { "acme", "Secret-Pass-1", "owner@client.example.test", "default", "Acme Owner" },
-            sent.Arguments);
+        Assert.Equal(
+            new[] { "acme", "Secret-Pass-1", "owner@client.example.test", "default", "Acme Owner" }, sent.Arguments);
         Assert.Equal(FakeHestiaPanel.AccessKey, sent.Hash);
         Assert.True(sent.ReturnCodeOnly);
     }
@@ -54,8 +60,8 @@ public sealed class HestiaCpApiClientTests
     [Fact]
     public async Task AddUserAsync_NoDisplayName_SendsFourArguments()
     {
-        await _client.AddUserAsync(_server, "acme", "Secret-Pass-1", "owner@client.example.test", "default", null,
-            CancellationToken.None);
+        await _client.AddUserAsync(
+            _server, "acme", "Secret-Pass-1", "owner@client.example.test", "default", null, CancellationToken.None);
 
         Assert.Equal(4, Assert.Single(_panel.Commands).Arguments.Count);
     }
@@ -96,8 +102,8 @@ public sealed class HestiaCpApiClientTests
         Assert.Equal(1024L * HestiaCpQuantity.BytesPerMegabyte, acme.DiskLimitBytes);
         Assert.Equal(3L * HestiaCpQuantity.BytesPerMegabyte, acme.BandwidthUsedBytes);
         Assert.Null(acme.BandwidthLimitBytes);
-        Assert.Contains(users, candidate => candidate.Name == FakeHestiaPanel.AdministratorName
-            && candidate.IsAdministrator);
+        Assert.Contains(
+            users, candidate => candidate.Name == FakeHestiaPanel.AdministratorName && candidate.IsAdministrator);
     }
 
     /// <summary>
@@ -125,8 +131,8 @@ public sealed class HestiaCpApiClientTests
         var packages = await _client.ListPackagesAsync(_server, CancellationToken.None);
 
         Assert.Equal(new[] { "acme.example.test" }, Got(domains));
-        Assert.Equal(new[] { "default", "premium" }, Got(packages).OrderBy(name => name,
-            StringComparer.Ordinal).ToArray());
+        Assert.Equal(
+            new[] { "default", "premium" }, Got(packages).OrderBy(name => name, StringComparer.Ordinal).ToArray());
     }
 
     /// <summary>The version is read from the panel configuration.</summary>
@@ -151,8 +157,8 @@ public sealed class HestiaCpApiClientTests
     [InlineData("KEY\r\nX:secret")]
     public async Task SuspendUserAsync_NoUsableKey_ThrowsAccessRejectedWithoutARequest(string? key)
     {
-        var failure = await Assert.ThrowsAsync<HestiaCpAccessRejectedException>(()
-            => _client.SuspendUserAsync(PluginHarness.Connection(key), "acme", CancellationToken.None));
+        var failure = await Assert.ThrowsAsync<HestiaCpAccessRejectedException>(
+            () => _client.SuspendUserAsync(PluginHarness.Connection(key), "acme", CancellationToken.None));
 
         Assert.DoesNotContain("secret", failure.Message);
         Assert.Empty(_panel.Commands);
@@ -165,10 +171,10 @@ public sealed class HestiaCpApiClientTests
     {
         var wrong = PluginHarness.Connection("OTHER:key");
 
-        await Assert.ThrowsAsync<HestiaCpAccessRejectedException>(() => _client.SuspendUserAsync(wrong, "acme",
-            CancellationToken.None));
-        await Assert.ThrowsAsync<HestiaCpAccessRejectedException>(() => _client.ListUsersAsync(wrong,
-            CancellationToken.None));
+        await Assert.ThrowsAsync<HestiaCpAccessRejectedException>(
+            () => _client.SuspendUserAsync(wrong, "acme", CancellationToken.None));
+        await Assert.ThrowsAsync<HestiaCpAccessRejectedException>(
+            () => _client.ListUsersAsync(wrong, CancellationToken.None));
     }
 
     /// <summary>
@@ -192,15 +198,15 @@ public sealed class HestiaCpApiClientTests
     {
         _panel.ForcedBody = number;
 
-        var failure = await Assert.ThrowsAsync<HestiaCpProtocolException>(() => _client.SuspendUserAsync(_server,
-            "acme", CancellationToken.None));
+        var failure = await Assert.ThrowsAsync<HestiaCpProtocolException>(
+            () => _client.SuspendUserAsync(_server, "acme", CancellationToken.None));
 
         Assert.Contains("return code " + number, failure.Message);
     }
 
     /// <summary>
-    /// A disabled API, return code 21, is raised as a rejected key, which the connection test reports as a failed
-    /// authentication.
+    /// A disabled API, return code 21, is raised as a rejected key, which the connection test reports as
+    /// a failed authentication.
     /// </summary>
     /// <returns>A task that completes when the check is done.</returns>
     [Fact]
@@ -208,8 +214,8 @@ public sealed class HestiaCpApiClientTests
     {
         _panel.ForcedBody = "21";
 
-        await Assert.ThrowsAsync<HestiaCpAccessRejectedException>(() => _client.SuspendUserAsync(_server, "acme",
-            CancellationToken.None));
+        await Assert.ThrowsAsync<HestiaCpAccessRejectedException>(
+            () => _client.SuspendUserAsync(_server, "acme", CancellationToken.None));
     }
 
     /// <summary>A refused API call, return code 22, is raised as a rejected key.</summary>
@@ -219,8 +225,8 @@ public sealed class HestiaCpApiClientTests
     {
         _panel.ForcedBody = "22";
 
-        await Assert.ThrowsAsync<HestiaCpAccessRejectedException>(() => _client.SuspendUserAsync(_server, "acme",
-            CancellationToken.None));
+        await Assert.ThrowsAsync<HestiaCpAccessRejectedException>(
+            () => _client.SuspendUserAsync(_server, "acme", CancellationToken.None));
     }
 
     /// <summary>An HTTP 403 from the panel is a rejected key, as the 401 is.</summary>
@@ -230,8 +236,8 @@ public sealed class HestiaCpApiClientTests
     {
         _panel.ForcedStatus = HttpStatusCode.Forbidden;
 
-        var failure = await Assert.ThrowsAsync<HestiaCpAccessRejectedException>(() => _client.SuspendUserAsync(_server,
-            "acme", CancellationToken.None));
+        var failure = await Assert.ThrowsAsync<HestiaCpAccessRejectedException>(
+            () => _client.SuspendUserAsync(_server, "acme", CancellationToken.None));
 
         Assert.Contains("403", failure.Message);
     }
@@ -246,8 +252,8 @@ public sealed class HestiaCpApiClientTests
     {
         _panel.ForcedStatus = HttpStatusCode.NotFound;
 
-        await Assert.ThrowsAsync<HestiaCpProtocolException>(() => _client.GetUserAsync(_server, "acme",
-            CancellationToken.None));
+        await Assert.ThrowsAsync<HestiaCpProtocolException>(
+            () => _client.GetUserAsync(_server, "acme", CancellationToken.None));
     }
 
     /// <summary>An answer larger than the cap is not read, and the failure is raised.</summary>
@@ -256,6 +262,16 @@ public sealed class HestiaCpApiClientTests
     public async Task ListUsersAsync_AnswerOverTheCap_Throws()
     {
         _panel.ForcedBody = new string('x', (int)HestiaCpApiClient.MaxResponseBytes + 1);
+
+        await Assert.ThrowsAsync<HttpRequestException>(() => _client.ListUsersAsync(_server, CancellationToken.None));
+    }
+
+    /// <summary>A streamed answer with no length is cut off at the cap too, not read to its end.</summary>
+    /// <returns>A task that completes when the check is done.</returns>
+    [Fact]
+    public async Task ListUsersAsync_StreamedAnswerOverTheCap_Throws()
+    {
+        _panel.StreamedBodyBytes = HestiaCpApiClient.MaxResponseBytes + 1;
 
         await Assert.ThrowsAsync<HttpRequestException>(() => _client.ListUsersAsync(_server, CancellationToken.None));
     }
@@ -300,10 +316,10 @@ public sealed class HestiaCpApiClientTests
     {
         _panel.ForcedBody = "{\"acme\": null}";
 
-        await Assert.ThrowsAsync<HestiaCpProtocolException>(() => _client.ListUsersAsync(_server,
-            CancellationToken.None));
-        await Assert.ThrowsAsync<HestiaCpProtocolException>(() => _client.GetUserAsync(_server, "acme",
-            CancellationToken.None));
+        await Assert.ThrowsAsync<HestiaCpProtocolException>(
+            () => _client.ListUsersAsync(_server, CancellationToken.None));
+        await Assert.ThrowsAsync<HestiaCpProtocolException>(
+            () => _client.GetUserAsync(_server, "acme", CancellationToken.None));
     }
 
     /// <summary>The 5xx answers are raised, whatever the status.</summary>
@@ -316,13 +332,13 @@ public sealed class HestiaCpApiClientTests
     {
         _panel.ForcedStatus = status;
 
-        await Assert.ThrowsAsync<HestiaCpProtocolException>(() => _client.SuspendUserAsync(_server, "acme",
-            CancellationToken.None));
+        await Assert.ThrowsAsync<HestiaCpProtocolException>(
+            () => _client.SuspendUserAsync(_server, "acme", CancellationToken.None));
     }
 
     /// <summary>
-    /// An HTTP error that is not an authentication failure is raised, and its message names neither the body nor a
-    /// secret.
+    /// An HTTP error that is not an authentication failure is raised, and its message names
+    /// neither the body nor a secret.
     /// </summary>
     /// <returns>A task that completes when the check is done.</returns>
     [Fact]
@@ -331,7 +347,13 @@ public sealed class HestiaCpApiClientTests
         _panel.ForcedStatus = HttpStatusCode.InternalServerError;
 
         var failure = await Assert.ThrowsAsync<HestiaCpProtocolException>(
-            () => _client.AddUserAsync(_server, "acme", "Secret-Pass-1", "owner@client.example.test", "default", null,
+            () => _client.AddUserAsync(
+                _server,
+                "acme",
+                "Secret-Pass-1",
+                "owner@client.example.test",
+                "default",
+                null,
                 CancellationToken.None));
 
         Assert.Contains("500", failure.Message);
@@ -347,8 +369,8 @@ public sealed class HestiaCpApiClientTests
     {
         _panel.Failure = new HttpRequestException("connection refused");
 
-        await Assert.ThrowsAsync<HttpRequestException>(() => _client.SuspendUserAsync(_server, "acme",
-            CancellationToken.None));
+        await Assert.ThrowsAsync<HttpRequestException>(
+            () => _client.SuspendUserAsync(_server, "acme", CancellationToken.None));
     }
 
     /// <summary>A cancelled call throws as cancellation.</summary>
@@ -359,8 +381,8 @@ public sealed class HestiaCpApiClientTests
         using var cancelled = new CancellationTokenSource();
         await cancelled.CancelAsync();
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => _client.SuspendUserAsync(_server, "acme",
-            cancelled.Token));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => _client.SuspendUserAsync(_server, "acme", cancelled.Token));
     }
 
     /// <summary>Reads the data of a reply that must be a success.</summary>

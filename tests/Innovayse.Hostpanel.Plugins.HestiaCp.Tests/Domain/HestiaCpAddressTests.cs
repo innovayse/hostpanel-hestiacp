@@ -10,10 +10,12 @@ public sealed class HestiaCpAddressTests
     [Fact]
     public void ApiUri_NoPort_UsesTheDefaultPortAndTheServersScheme()
     {
-        Assert.Equal("https://panel.example.test:8083/api/", HestiaCpAddress.ApiUri("panel.example.test", null,
-            true).AbsoluteUri);
-        Assert.Equal("http://panel.example.test:8083/api/", HestiaCpAddress.ApiUri("panel.example.test", null,
-            false).AbsoluteUri);
+        Assert.Equal(
+            "https://panel.example.test:8083/api/",
+            HestiaCpAddress.ApiUri("panel.example.test", null, true).AbsoluteUri);
+        Assert.Equal(
+            "http://panel.example.test:8083/api/",
+            HestiaCpAddress.ApiUri("panel.example.test", null, false).AbsoluteUri);
     }
 
     /// <summary>The lowest and the highest TCP ports are valid saved ports.</summary>
@@ -30,16 +32,17 @@ public sealed class HestiaCpAddressTests
     [Fact]
     public void ApiUri_SavedPort_UsesIt()
     {
-        Assert.Equal("https://panel.example.test:9443/api/", HestiaCpAddress.ApiUri("panel.example.test", 9443,
-            true).AbsoluteUri);
+        Assert.Equal(
+            "https://panel.example.test:9443/api/",
+            HestiaCpAddress.ApiUri("panel.example.test", 9443, true).AbsoluteUri);
     }
 
     /// <summary>The login address is the panel's login page, a plain address with no query.</summary>
     [Fact]
     public void LoginUrl_Server_IsThePlainLoginPage()
     {
-        Assert.Equal("https://panel.example.test:8083/login/", HestiaCpAddress.LoginUrl("panel.example.test", null,
-            true));
+        Assert.Equal(
+            "https://panel.example.test:8083/login/", HestiaCpAddress.LoginUrl("panel.example.test", null, true));
     }
 
     /// <summary>An IPv6 literal is bracketed, so the address stays valid.</summary>

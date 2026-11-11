@@ -53,3 +53,8 @@ build, never against a developer's mounted working tree:
 dotnet build -p:NuGetAudit=false
 dotnet test --no-build
 ```
+
+## Where the tests read the shipped files from
+
+Tests that check the manifest, the icon, the images, the licence and the changelog read them from the source tree, through
+`Support/RepositoryFiles`, never from a copy in the test output. The package check of the CI run checks what really ships.

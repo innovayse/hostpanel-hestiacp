@@ -12,12 +12,13 @@ public static class HestiaCpDomainName
     private const int MaxLabelLength = 63;
 
     /// <summary>
-    /// Tells whether a value is a domain name the panel can hold: at least two labels of ASCII letters, digits and
-    /// hyphens.
+    /// Tells whether a value is a domain name the panel can hold: at least two labels of ASCII
+    /// letters, digits and hyphens.
     /// </summary>
     /// <param name="value">The domain, which may be <see langword="null"/>.</param>
-    /// <returns><see langword="true"/> when every label is 1 to 63 characters and neither starts nor ends with a
-    /// hyphen.</returns>
+    /// <returns>
+    /// <see langword="true"/> when every label is 1 to 63 characters and neither starts nor ends with a hyphen.
+    /// </returns>
     public static bool IsValid([NotNullWhen(true)] string? value)
     {
         if (!HestiaCpArgument.IsSendable(value) || value.Length > MaxLength)
@@ -31,8 +32,9 @@ public static class HestiaCpDomainName
 
     /// <summary>Tells whether a value is one label of a domain name.</summary>
     /// <param name="label">The label.</param>
-    /// <returns><see langword="true"/> for a label of allowed length made of ASCII letters, digits and inner
-    /// hyphens.</returns>
+    /// <returns>
+    /// <see langword="true"/> for a label of allowed length made of ASCII letters, digits and inner hyphens.
+    /// </returns>
     private static bool IsLabel(string label)
     {
         return label.Length is >= 1 and <= MaxLabelLength

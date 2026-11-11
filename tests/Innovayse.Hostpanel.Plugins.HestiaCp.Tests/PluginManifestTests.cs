@@ -103,8 +103,8 @@ public sealed class PluginManifestTests
     [Fact]
     public void Plugin_IsBuiltAgainstSdkThree()
     {
-        var sdk = typeof(HestiaCpProvisioningPlugin).Assembly.GetReferencedAssemblies().Single(name
-            => name.Name == "Hostpanel.Sdk");
+        var sdk = typeof(HestiaCpProvisioningPlugin).Assembly.GetReferencedAssemblies().Single(
+            name => name.Name == "Hostpanel.Sdk");
 
         Assert.Equal(3, sdk.Version!.Major);
     }
@@ -115,13 +115,14 @@ public sealed class PluginManifestTests
     {
         var assemblyVersion = typeof(HestiaCpProvisioningPlugin).Assembly.GetName().Version!;
 
-        Assert.Equal(Version.Parse(Load().Version), new Version(assemblyVersion.Major, assemblyVersion.Minor,
-            assemblyVersion.Build));
+        Assert.Equal(
+            Version.Parse(Load().Version),
+            new Version(assemblyVersion.Major, assemblyVersion.Minor, assemblyVersion.Build));
     }
 
     /// <summary>
-    /// The manifest names an icon inside the package, a hex colour for the fallback block, and the icon file ships
-    /// and is a plain SVG: an <c>svg</c> root, no script, no event handler and no reference outside the document.
+    /// The manifest names an icon inside the package, a hex colour for the fallback block, and the icon file ships and
+    /// is a plain SVG: an <c>svg</c> root, no script, no event handler and no reference outside the document.
     /// </summary>
     [Fact]
     public void Manifest_IconIsAPlainSvgInsideThePackage()
@@ -132,27 +133,30 @@ public sealed class PluginManifestTests
         Assert.Equal("assets/icon.svg", icon);
         Assert.Matches("^#[0-9a-fA-F]{6}$", manifest.RootElement.GetProperty("color").GetString()!);
 
-        var path = Path.Combine(AppContext.BaseDirectory, icon!);
-        Assert.True(File.Exists(path), "The icon named by plugin.json must ship beside the manifest.");
+        var path = RepositoryFiles.ProjectFile(icon!);
+        Assert.True(File.Exists(path), "The icon named by plugin.json must exist in the project.");
 
         // XDocument.Load refuses a DTD by default, so an entity cannot pull in anything external.
         var root = System.Xml.Linq.XDocument.Load(path).Root!;
         Assert.Equal("svg", root.Name.LocalName);
         Assert.Equal("http://www.w3.org/2000/svg", root.Name.NamespaceName);
 
-        var forbidden = new[] { "script", "foreignObject", "iframe", "object", "embed", "image", "a", "animate",
-            "set" };
+        var forbidden = new[]
+        {
+            "script", "foreignObject", "iframe", "object", "embed", "image", "a", "animate", "set",
+        };
         foreach (var element in root.DescendantsAndSelf())
         {
             Assert.DoesNotContain(element.Name.LocalName, forbidden);
 
             foreach (var attribute in element.Attributes())
             {
-                Assert.False(attribute.Name.LocalName.StartsWith("on", StringComparison.OrdinalIgnoreCase),
+                Assert.False(
+                    attribute.Name.LocalName.StartsWith("on", StringComparison.OrdinalIgnoreCase),
                     $"Event handler {attribute.Name.LocalName} is not allowed.");
 
-                if (attribute.Name.LocalName != "xmlns"
-                    && attribute.Name.NamespaceName != "http://www.w3.org/2000/xmlns/")
+                var name = attribute.Name;
+                if (name.LocalName != "xmlns" && name.NamespaceName != "http://www.w3.org/2000/xmlns/")
                 {
                     Assert.DoesNotContain("javascript:", attribute.Value, StringComparison.OrdinalIgnoreCase);
                     Assert.DoesNotContain("http:", attribute.Value, StringComparison.OrdinalIgnoreCase);

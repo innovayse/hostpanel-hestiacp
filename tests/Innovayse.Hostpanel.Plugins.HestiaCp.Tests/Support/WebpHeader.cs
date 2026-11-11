@@ -7,6 +7,20 @@ namespace Innovayse.Hostpanel.Plugins.HestiaCp.Tests.Support;
 /// </summary>
 internal static class WebpHeader
 {
+    /// <summary>The offset of the <c>RIFF</c> tag, which opens the file.</summary>
+    private const int RiffOffset = 0;
+
+    /// <summary>The length of the four letter names of the container and its chunks.</summary>
+    private const int NameLength = 4;
+
+    /// <summary>The number of bits in a byte.</summary>
+    private const int ByteBits = 8;
+
+    /// <summary>
+    /// The value stored for a size is one less than the size: a lossless or extended image has no width of zero.
+    /// </summary>
+    private const int StoredSizeBias = 1;
+
     /// <summary>The offset of the <c>WEBP</c> tag in the RIFF container.</summary>
     private const int FormatOffset = 8;
 
@@ -43,11 +57,13 @@ internal static class WebpHeader
 
     /// <summary>Reads the pixel size of a WebP image.</summary>
     /// <param name="bytes">The file content.</param>
-    /// <returns>The width and height, or <see langword="null"/> when the content is not a lossy, lossless or extended
-    /// WebP image.</returns>
+    /// <returns>
+    /// The width and height, or <see langword="null"/> when the content is not a lossy,
+    /// lossless or extended WebP image.
+    /// </returns>
     public static (int Width, int Height)? ReadSize(byte[] bytes)
     {
-        if (bytes.Length < MinimumLength || Name(bytes, 0) != "RIFF" || Name(bytes, FormatOffset) != "WEBP")
+        if (bytes.Length < MinimumLength || Name(bytes, RiffOffset) != "RIFF" || Name(bytes, FormatOffset) != "WEBP")
         {
             return null;
         }
@@ -55,13 +71,18 @@ internal static class WebpHeader
         switch (Name(bytes, ChunkNameOffset))
         {
             case "VP8 ":
-                return (BitConverter.ToUInt16(bytes, LossyWidthOffset) & FourteenBits, BitConverter.ToUInt16(bytes,
-                    LossyHeightOffset) & FourteenBits);
+                return (
+                    BitConverter.ToUInt16(bytes, LossyWidthOffset) & FourteenBits,
+                    BitConverter.ToUInt16(bytes, LossyHeightOffset) & FourteenBits);
             case "VP8L":
                 var bits = BitConverter.ToUInt32(bytes, LosslessSizeOffset);
-                return ((int)(bits & FourteenBits) + 1, (int)((bits >> LosslessWidthBits) & FourteenBits) + 1);
+                var width = (int)(bits & FourteenBits) + StoredSizeBias;
+                var height = (int)((bits >> LosslessWidthBits) & FourteenBits) + StoredSizeBias;
+                return (width, height);
             case "VP8X":
-                return (ThreeBytes(bytes, ExtendedWidthOffset) + 1, ThreeBytes(bytes, ExtendedHeightOffset) + 1);
+                return (
+                    ThreeBytes(bytes, ExtendedWidthOffset) + StoredSizeBias,
+                    ThreeBytes(bytes, ExtendedHeightOffset) + StoredSizeBias);
             default:
                 return null;
         }
@@ -73,7 +94,7 @@ internal static class WebpHeader
     /// <returns>The four ASCII letters.</returns>
     private static string Name(byte[] bytes, int offset)
     {
-        return Encoding.ASCII.GetString(bytes, offset, 4);
+        return Encoding.ASCII.GetString(bytes, offset, NameLength);
     }
 
     /// <summary>Reads a 24 bit little endian number.</summary>
@@ -82,6 +103,6 @@ internal static class WebpHeader
     /// <returns>The number.</returns>
     private static int ThreeBytes(byte[] bytes, int offset)
     {
-        return bytes[offset] | (bytes[offset + 1] << 8) | (bytes[offset + 2] << 16);
+        return bytes[offset] | (bytes[offset + 1] << ByteBits) | (bytes[offset + 2] << (2 * ByteBits));
     }
 }
