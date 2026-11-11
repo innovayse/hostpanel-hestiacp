@@ -6,11 +6,11 @@ namespace Innovayse.Hostpanel.Plugins.HestiaCp.Tests.Support;
 /// <summary>The plugin wired to the fake panel, with builders for the contexts the host would send.</summary>
 internal sealed class PluginHarness
 {
-    /// <summary>The moment the harness clock reads.</summary>
-    public static readonly DateTimeOffset Now = new(2026, 11, 11, 10, 0, 0, TimeSpan.Zero);
-
     /// <summary>The password the create contexts carry. Synthetic.</summary>
     public const string Password = "Correct-Horse-9";
+
+    /// <summary>The moment the harness clock reads.</summary>
+    public static readonly DateTimeOffset Now = new(2026, 11, 11, 10, 0, 0, TimeSpan.Zero);
 
     /// <summary>Initializes the harness with a fresh fake panel and a plugin that reaches it.</summary>
     public PluginHarness()
@@ -35,7 +35,16 @@ internal sealed class PluginHarness
     /// <returns>The connection: HTTPS, the default port, a synthetic host name.</returns>
     public static PanelServerConnection Connection(string? accessHash)
     {
-        return new PanelServerConnection(1, "test-server", "panel.example.test", null, null, true, null, accessHash, null);
+        return new PanelServerConnection(
+            1,
+            "test-server",
+            "panel.example.test",
+            null,
+            null,
+            true,
+            null,
+            accessHash,
+            null);
     }
 
     /// <summary>Builds the service of an existing account.</summary>

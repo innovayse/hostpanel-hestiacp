@@ -3,22 +3,36 @@ using Innovayse.Hostpanel.Plugins.HestiaCp.Domain.Enums;
 
 namespace Innovayse.Hostpanel.Plugins.HestiaCp.Tests.Domain;
 
-/// <summary>Reading and classifying the return codes HestiaCP sends.</summary>
-public class HestiaCpReturnCodesTests
+/// <summary>
+/// Reading the return codes HestiaCP sends (every documented number) and classifying them as outcomes or not.
+/// </summary>
+public sealed class HestiaCpReturnCodesTests
 {
     /// <summary>Every documented number reads as the code that keeps that number.</summary>
     /// <param name="body">The body the panel sends.</param>
     /// <param name="expected">The code it means.</param>
     [Theory]
     [InlineData("0", HestiaCpReturnCode.Ok)]
+    [InlineData("1", HestiaCpReturnCode.InvalidArguments)]
     [InlineData("2", HestiaCpReturnCode.InvalidObject)]
     [InlineData("3", HestiaCpReturnCode.NotExist)]
     [InlineData("4", HestiaCpReturnCode.Exists)]
     [InlineData("5", HestiaCpReturnCode.Suspended)]
     [InlineData("6", HestiaCpReturnCode.Unsuspended)]
+    [InlineData("7", HestiaCpReturnCode.InUse)]
     [InlineData("8", HestiaCpReturnCode.LimitReached)]
     [InlineData("9", HestiaCpReturnCode.Password)]
     [InlineData("10", HestiaCpReturnCode.Forbidden)]
+    [InlineData("11", HestiaCpReturnCode.Disabled)]
+    [InlineData("12", HestiaCpReturnCode.ParsingFailed)]
+    [InlineData("13", HestiaCpReturnCode.DiskFull)]
+    [InlineData("14", HestiaCpReturnCode.ServerBusy)]
+    [InlineData("15", HestiaCpReturnCode.ConnectionFailed)]
+    [InlineData("16", HestiaCpReturnCode.FtpDown)]
+    [InlineData("17", HestiaCpReturnCode.DatabaseDown)]
+    [InlineData("18", HestiaCpReturnCode.RrdFailed)]
+    [InlineData("19", HestiaCpReturnCode.UpdateFailed)]
+    [InlineData("20", HestiaCpReturnCode.RestartFailed)]
     [InlineData("21", HestiaCpReturnCode.ApiDisabled)]
     [InlineData("22", HestiaCpReturnCode.ApiAccessDenied)]
     public void TryParse_DocumentedNumber_ReadsTheCode(string body, HestiaCpReturnCode expected)
@@ -33,7 +47,9 @@ public class HestiaCpReturnCodesTests
         Assert.Equal(HestiaCpReturnCode.NotExist, HestiaCpReturnCodes.TryParse(" 3\n"));
     }
 
-    /// <summary>A whole number the panel does not document is unrecognized, and so are the plugin's own synthetic numbers.</summary>
+    /// <summary>
+    /// A whole number the panel does not document is unrecognized, and so are the plugin's own synthetic numbers.
+    /// </summary>
     /// <param name="body">The body the panel sends.</param>
     [Theory]
     [InlineData("23")]
@@ -59,7 +75,10 @@ public class HestiaCpReturnCodesTests
         Assert.Null(HestiaCpReturnCodes.TryParse(body));
     }
 
-    /// <summary>The codes that describe the command itself are outcomes; a busy or broken server, a disabled subsystem, an object in use and an undocumented number are not.</summary>
+    /// <summary>
+    /// The codes that describe the command itself are outcomes; a busy or broken server, a disabled subsystem, an
+    /// object in use and an undocumented number are not.
+    /// </summary>
     /// <param name="code">The code.</param>
     /// <param name="expected">Whether it is an outcome.</param>
     [Theory]
@@ -92,7 +111,9 @@ public class HestiaCpReturnCodesTests
         Assert.Equal(expected, HestiaCpReturnCodes.IsOutcome(code));
     }
 
-    /// <summary>Only a disabled API and a refused call mean the server setting is wrong; a key without the permission does not.</summary>
+    /// <summary>
+    /// Only a disabled API and a refused call mean the server setting is wrong; a key without the permission does not.
+    /// </summary>
     /// <param name="code">The code.</param>
     /// <param name="expected">Whether it is a rejected access.</param>
     [Theory]

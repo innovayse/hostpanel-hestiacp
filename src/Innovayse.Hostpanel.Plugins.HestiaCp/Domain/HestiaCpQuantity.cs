@@ -9,16 +9,19 @@ public static class HestiaCpQuantity
     public const long BytesPerMegabyte = 1024L * 1024L;
 
     /// <summary>Converts a size in megabytes, as HestiaCP prints it, to bytes.</summary>
-    /// <param name="megabytes">The printed size: a non-negative number. The word <c>unlimited</c>, nothing or anything else unreadable is no size.</param>
+    /// <param name="megabytes">The printed size: a non-negative number. The word <c>unlimited</c>, nothing or anything
+    /// else unreadable is no size.</param>
     /// <returns>The size in bytes, or <see langword="null"/> for an unlimited, missing or unreadable value.</returns>
     public static long? BytesFromMegabytes(string? megabytes)
     {
-        if (!decimal.TryParse(megabytes, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var value) || value < 0)
+        if (!decimal.TryParse(megabytes, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var value)
+            || value < 0)
         {
             return null;
         }
 
-        // A size that does not fit in bytes of a 64 bit number is no size the panel could mean, not an overflow to raise.
+        // A size that does not fit in bytes of a 64 bit number is no size the panel could mean, not an overflow to
+        // raise.
         if (value > long.MaxValue / BytesPerMegabyte)
         {
             return null;

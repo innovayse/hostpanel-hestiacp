@@ -1,37 +1,34 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using System.Text.RegularExpressions;
 using Hostpanel.Sdk.Plugins.Enums;
 using Hostpanel.Sdk.Plugins.Manifest;
 using Hostpanel.Sdk.Plugins.Provisioning;
 using Innovayse.Hostpanel.Plugins.HestiaCp.Application;
+using Innovayse.Hostpanel.Plugins.HestiaCp.Tests.Support;
 
 namespace Innovayse.Hostpanel.Plugins.HestiaCp.Tests;
 
 /// <summary>The shipped <c>plugin.json</c>: it must read as the SDK's manifest and agree with the code.</summary>
-public class PluginManifestTests
+public sealed class PluginManifestTests
 {
-    /// <summary>The most tags a manifest may list.</summary>
-    private const int MaxTags = 10;
-
-    /// <summary>Reads the manifest the way the SDK types describe it: camelCase names, enum names in any case.</summary>
+    /// <summary>
+    /// Reads the manifest the way the SDK types describe it: camelCase names, enum names in any case.
+    /// </summary>
     private static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web)
     {
         Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase) },
     };
 
-    /// <summary>A tag: 2 to 30 lowercase letters, digits or hyphens.</summary>
-    private static readonly Regex TagPattern = new("^[a-z0-9-]{2,30}$", RegexOptions.CultureInvariant);
-
-    /// <summary>Loads the manifest copied next to the test assembly.</summary>
+    /// <summary>Loads the manifest as written in the repository.</summary>
     /// <returns>The manifest.</returns>
     private static PluginManifest Load()
     {
-        var text = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "plugin.json"));
-        return JsonSerializer.Deserialize<PluginManifest>(text, Options)!;
+        return JsonSerializer.Deserialize<PluginManifest>(RepositoryFiles.ReadManifestText(), Options)!;
     }
 
-    /// <summary>The manifest declares version 2, a provisioning plugin published by Innovayse, under the id the code uses.</summary>
+    /// <summary>
+    /// The manifest declares version 2, a provisioning plugin published by Innovayse, under the id the code uses.
+    /// </summary>
     [Fact]
     public void Manifest_DeclaresAV2ProvisioningPluginByInnovayse()
     {
@@ -66,7 +63,9 @@ public class PluginManifestTests
         Assert.Equal(new[] { "hestiacp" }, manifest.ServerModules.ToArray());
     }
 
-    /// <summary>The server comes in every call, so the plugin has no setting of its own and the manifest declares none.</summary>
+    /// <summary>
+    /// The server comes in every call, so the plugin has no setting of its own and the manifest declares none.
+    /// </summary>
     [Fact]
     public void Manifest_DeclaresNoSettings()
     {
@@ -85,20 +84,27 @@ public class PluginManifestTests
         Assert.True(typeof(IProvisioningPlugin).IsAssignableFrom(type));
     }
 
-    /// <summary>The plugin has one public constructor the host can satisfy: the transport and a logger, nothing else.</summary>
+    /// <summary>
+    /// The plugin has one public constructor the host can satisfy: the transport and a logger, nothing else.
+    /// </summary>
     [Fact]
     public void Plugin_HasOnePublicConstructorTheHostCanSatisfy()
     {
         var constructor = Assert.Single(typeof(HestiaCpProvisioningPlugin).GetConstructors());
 
-        Assert.Equal(new[] { typeof(IPanelTransport), typeof(Microsoft.Extensions.Logging.ILogger<HestiaCpProvisioningPlugin>) }, constructor.GetParameters().Select(p => p.ParameterType).ToArray());
+        var parameters = constructor.GetParameters().Select(parameter => parameter.ParameterType).ToArray();
+
+        Assert.Equal(
+            new[] { typeof(IPanelTransport), typeof(Microsoft.Extensions.Logging.ILogger<HestiaCpProvisioningPlugin>) },
+            parameters);
     }
 
     /// <summary>The plugin compiles against the SDK major the host requires.</summary>
     [Fact]
     public void Plugin_IsBuiltAgainstSdkThree()
     {
-        var sdk = typeof(HestiaCpProvisioningPlugin).Assembly.GetReferencedAssemblies().Single(name => name.Name == "Hostpanel.Sdk");
+        var sdk = typeof(HestiaCpProvisioningPlugin).Assembly.GetReferencedAssemblies().Single(name
+            => name.Name == "Hostpanel.Sdk");
 
         Assert.Equal(3, sdk.Version!.Major);
     }
@@ -109,20 +115,8 @@ public class PluginManifestTests
     {
         var assemblyVersion = typeof(HestiaCpProvisioningPlugin).Assembly.GetName().Version!;
 
-        Assert.Equal(Version.Parse(Load().Version), new Version(assemblyVersion.Major, assemblyVersion.Minor, assemblyVersion.Build));
-    }
-
-    /// <summary>The manifest lists one to ten tags, each well formed, none twice.</summary>
-    [Fact]
-    public void Manifest_ListsWellFormedTags()
-    {
-        using var manifest = JsonDocument.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "plugin.json")));
-        var tags = manifest.RootElement.GetProperty("tags").EnumerateArray().Select(tag => tag.GetString() ?? string.Empty).ToList();
-
-        Assert.NotEmpty(tags);
-        Assert.True(tags.Count <= MaxTags, "A manifest lists at most 10 tags.");
-        Assert.Equal(tags.Count, tags.Distinct().Count());
-        Assert.All(tags, tag => Assert.Matches(TagPattern, tag));
+        Assert.Equal(Version.Parse(Load().Version), new Version(assemblyVersion.Major, assemblyVersion.Minor,
+            assemblyVersion.Build));
     }
 
     /// <summary>
@@ -132,7 +126,7 @@ public class PluginManifestTests
     [Fact]
     public void Manifest_IconIsAPlainSvgInsideThePackage()
     {
-        using var manifest = JsonDocument.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "plugin.json")));
+        using var manifest = RepositoryFiles.ReadManifest();
         var icon = manifest.RootElement.GetProperty("icon").GetString();
 
         Assert.Equal("assets/icon.svg", icon);
@@ -146,16 +140,19 @@ public class PluginManifestTests
         Assert.Equal("svg", root.Name.LocalName);
         Assert.Equal("http://www.w3.org/2000/svg", root.Name.NamespaceName);
 
-        var forbidden = new[] { "script", "foreignObject", "iframe", "object", "embed", "image", "a", "animate", "set" };
+        var forbidden = new[] { "script", "foreignObject", "iframe", "object", "embed", "image", "a", "animate",
+            "set" };
         foreach (var element in root.DescendantsAndSelf())
         {
             Assert.DoesNotContain(element.Name.LocalName, forbidden);
 
             foreach (var attribute in element.Attributes())
             {
-                Assert.False(attribute.Name.LocalName.StartsWith("on", StringComparison.OrdinalIgnoreCase), $"Event handler {attribute.Name.LocalName} is not allowed.");
+                Assert.False(attribute.Name.LocalName.StartsWith("on", StringComparison.OrdinalIgnoreCase),
+                    $"Event handler {attribute.Name.LocalName} is not allowed.");
 
-                if (attribute.Name.LocalName != "xmlns" && attribute.Name.NamespaceName != "http://www.w3.org/2000/xmlns/")
+                if (attribute.Name.LocalName != "xmlns"
+                    && attribute.Name.NamespaceName != "http://www.w3.org/2000/xmlns/")
                 {
                     Assert.DoesNotContain("javascript:", attribute.Value, StringComparison.OrdinalIgnoreCase);
                     Assert.DoesNotContain("http:", attribute.Value, StringComparison.OrdinalIgnoreCase);

@@ -8,7 +8,8 @@ namespace Innovayse.Hostpanel.Plugins.HestiaCp.Domain;
 /// <param name="DiskUsedBytes">The disk space in use, or <see langword="null"/> when not reported.</param>
 /// <param name="DiskLimitBytes">The disk quota, or <see langword="null"/> when unlimited or not reported.</param>
 /// <param name="BandwidthUsedBytes">The traffic used, or <see langword="null"/> when not reported.</param>
-/// <param name="BandwidthLimitBytes">The traffic quota, or <see langword="null"/> when unlimited or not reported.</param>
+/// <param name="BandwidthLimitBytes">The traffic quota, or <see langword="null"/> when unlimited or not
+/// reported.</param>
 public sealed record HestiaCpUser(
     string Name,
     string? Package,

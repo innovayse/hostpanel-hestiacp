@@ -4,10 +4,14 @@ using Innovayse.Hostpanel.Plugins.HestiaCp.Domain;
 
 namespace Innovayse.Hostpanel.Plugins.HestiaCp.Application;
 
-/// <summary>Maps a HestiaCP user to the account and usage records of the host contract, in the one place that does it.</summary>
+/// <summary>
+/// Maps a HestiaCP user to the account and usage records of the host contract, in the one place that does it.
+/// </summary>
 internal static class HestiaCpAccountMapper
 {
-    /// <summary>Maps a user to a listed account. The domain is left empty: the user listing does not carry it.</summary>
+    /// <summary>
+    /// Maps a user to a listed account. The domain is left empty: the user listing does not carry it.
+    /// </summary>
     /// <param name="user">The user.</param>
     /// <param name="controlPanelUrl">The address of the panel's login page.</param>
     /// <returns>The account.</returns>
@@ -23,6 +27,7 @@ internal static class HestiaCpAccountMapper
     /// <returns>The usage.</returns>
     public static PanelUsage ToUsage(HestiaCpUser user, DateTimeOffset readAt)
     {
-        return new PanelUsage(user.DiskUsedBytes, user.DiskLimitBytes, user.BandwidthUsedBytes, user.BandwidthLimitBytes, readAt);
+        return new PanelUsage(user.DiskUsedBytes, user.DiskLimitBytes, user.BandwidthUsedBytes,
+            user.BandwidthLimitBytes, readAt);
     }
 }

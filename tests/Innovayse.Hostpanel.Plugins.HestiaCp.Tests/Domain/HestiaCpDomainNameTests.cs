@@ -3,7 +3,7 @@ using Innovayse.Hostpanel.Plugins.HestiaCp.Domain;
 namespace Innovayse.Hostpanel.Plugins.HestiaCp.Tests.Domain;
 
 /// <summary>Checking a web domain before it is sent to the panel.</summary>
-public class HestiaCpDomainNameTests
+public sealed class HestiaCpDomainNameTests
 {
     /// <summary>Ordinary domains, with sub domains, digits and inner hyphens, are valid.</summary>
     /// <param name="value">The domain.</param>
@@ -42,6 +42,7 @@ public class HestiaCpDomainNameTests
     public void IsValid_TooLong_IsFalse()
     {
         Assert.False(HestiaCpDomainName.IsValid(new string('a', 64) + ".example"));
-        Assert.False(HestiaCpDomainName.IsValid(string.Join('.', Enumerable.Repeat(new string('a', 60), 5)) + ".example"));
+        Assert.False(HestiaCpDomainName.IsValid(string.Join('.', Enumerable.Repeat(new string('a', 60),
+            5)) + ".example"));
     }
 }

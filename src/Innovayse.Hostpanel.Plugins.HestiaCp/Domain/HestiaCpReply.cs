@@ -23,14 +23,18 @@ public sealed class HestiaCpReply<T>
         _value = value;
     }
 
-    /// <summary>Gets the return code; <see cref="HestiaCpReturnCode.Ok"/> when the command ran and returned its data.</summary>
+    /// <summary>
+    /// Gets the return code; <see cref="HestiaCpReturnCode.Ok"/> when the command ran and returned its data.
+    /// </summary>
     public HestiaCpReturnCode Code { get; }
 
     /// <summary>Builds the reply of a command that ran.</summary>
     /// <param name="value">The data.</param>
     /// <returns>The reply, with <see cref="HestiaCpReturnCode.Ok"/>.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="value"/> is <see langword="null"/>.</exception>
     public static HestiaCpReply<T> Success(T value)
     {
+        ArgumentNullException.ThrowIfNull(value);
         return new HestiaCpReply<T>(HestiaCpReturnCode.Ok, value);
     }
 
@@ -47,7 +51,8 @@ public sealed class HestiaCpReply<T>
 
     /// <summary>Reads the data of a success.</summary>
     /// <param name="value">The data when the command ran.</param>
-    /// <returns><see langword="true"/> when the command ran and <paramref name="value"/> is set; <see langword="false"/> for a failure, whose reason is <see cref="Code"/>.</returns>
+    /// <returns><see langword="true"/> when the command ran and <paramref name="value"/> is set;
+    /// <see langword="false"/> for a failure, whose reason is <see cref="Code"/>.</returns>
     public bool TryGet([NotNullWhen(true)] out T? value)
     {
         value = _value;

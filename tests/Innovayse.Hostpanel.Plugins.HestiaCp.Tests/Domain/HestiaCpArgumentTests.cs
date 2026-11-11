@@ -3,7 +3,7 @@ using Innovayse.Hostpanel.Plugins.HestiaCp.Domain;
 namespace Innovayse.Hostpanel.Plugins.HestiaCp.Tests.Domain;
 
 /// <summary>Deciding whether a value can be sent to the panel.</summary>
-public class HestiaCpArgumentTests
+public sealed class HestiaCpArgumentTests
 {
     /// <summary>Text without control characters can be sent, spaces and non ASCII letters included.</summary>
     /// <param name="value">The value.</param>
@@ -16,7 +16,9 @@ public class HestiaCpArgumentTests
         Assert.True(HestiaCpArgument.IsSendable(value));
     }
 
-    /// <summary>A missing or empty value, and one with a line break, a tab or a null character, cannot be sent.</summary>
+    /// <summary>
+    /// A missing or empty value, and one with a line break, a tab or a null character, cannot be sent.
+    /// </summary>
     /// <param name="value">The value.</param>
     [Theory]
     [InlineData(null)]

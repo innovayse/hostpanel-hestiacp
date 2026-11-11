@@ -1,6 +1,8 @@
 namespace Innovayse.Hostpanel.Plugins.HestiaCp.Infrastructure.Enums;
 
-/// <summary>The HestiaCP commands the plugin runs. The wire name of each is in <see cref="HestiaCpCommandNames"/>.</summary>
+/// <summary>
+/// The HestiaCP commands the plugin runs. The wire name of each is in <see cref="HestiaCpCommandNames"/>.
+/// </summary>
 internal enum HestiaCpCommand
 {
     /// <summary>Creates a user.</summary>

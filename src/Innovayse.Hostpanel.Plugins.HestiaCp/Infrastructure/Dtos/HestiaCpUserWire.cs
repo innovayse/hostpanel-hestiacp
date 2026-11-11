@@ -2,7 +2,10 @@ using System.Text.Json.Serialization;
 
 namespace Innovayse.Hostpanel.Plugins.HestiaCp.Infrastructure.Dtos;
 
-/// <summary>One user as HestiaCP prints it in <c>v-list-user</c> and <c>v-list-users</c>. HestiaCP prints every value as text; members the plugin does not read are ignored.</summary>
+/// <summary>
+/// One user as HestiaCP prints it in <c>v-list-user</c> and <c>v-list-users</c>. HestiaCP prints every value as text;
+/// members the plugin does not read are ignored.
+/// </summary>
 internal sealed record HestiaCpUserWire
 {
     /// <summary>Gets the name of the user's package.</summary>

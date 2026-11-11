@@ -3,7 +3,7 @@ using Innovayse.Hostpanel.Plugins.HestiaCp.Domain;
 namespace Innovayse.Hostpanel.Plugins.HestiaCp.Tests.Domain;
 
 /// <summary>Reading the sizes HestiaCP prints in megabytes.</summary>
-public class HestiaCpQuantityTests
+public sealed class HestiaCpQuantityTests
 {
     /// <summary>A printed number of megabytes becomes that many binary megabytes in bytes.</summary>
     /// <param name="printed">The printed size.</param>

@@ -2,7 +2,9 @@ using Hostpanel.Sdk.Plugins.Provisioning;
 
 namespace Innovayse.Hostpanel.Plugins.HestiaCp.Tests.Support;
 
-/// <summary>The host's transport as the tests see it: a client with no base address that sends everything to the fake panel.</summary>
+/// <summary>
+/// The host's transport as the tests see it: a client with no base address that sends everything to the fake panel.
+/// </summary>
 internal sealed class FakePanelTransport : IPanelTransport
 {
     /// <summary>The fake panel every client sends to.</summary>

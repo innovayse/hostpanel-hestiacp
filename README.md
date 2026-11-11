@@ -49,7 +49,8 @@ an exception message, and no password or access key is ever logged.
 The plugin is tested against a fake panel that follows HestiaCP's documented API. These points come from the documentation
 and from reading the panel, and have not been run against a real server yet:
 
-- A list command that fails (for example `v-list-user` for an unknown user) prints text, not JSON. The client then asks the
+- A list command that fails (for example `v-list-user` for an unknown user) answers HTTP 2xx with text, not JSON, and not an
+  HTTP 4xx (a 4xx or 5xx is treated as a foreign or broken server and raised). The client then asks the
   same command again with `returncode=yes` to learn the code.
 - Return codes 21 (API disabled) and 22 (API access denied) are treated as documented; a wrong key is an HTTP 401 or 403.
 - `v-add-user` answers a user that already exists (code 4) before it checks the package; the retry of a create relies on it.

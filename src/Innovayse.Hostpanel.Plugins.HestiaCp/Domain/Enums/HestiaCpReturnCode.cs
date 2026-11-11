@@ -1,7 +1,8 @@
 namespace Innovayse.Hostpanel.Plugins.HestiaCp.Domain.Enums;
 
 /// <summary>
-/// The answer of one HestiaCP command. The values up to <see cref="ApiAccessDenied"/> are HestiaCP's own return codes and
+/// The answer of one HestiaCP command. The values up to <see cref="ApiAccessDenied"/> are HestiaCP's own return codes
+/// and
 /// keep their numbers, because the panel sends the number; the value 1000 is assigned by this plugin for an
 /// answer that carries no HestiaCP code.
 /// </summary>
@@ -13,7 +14,9 @@ public enum HestiaCpReturnCode
     /// <summary>Not enough arguments were provided.</summary>
     InvalidArguments = 1,
 
-    /// <summary>An object or an argument is not valid, for example a badly formed user name or e-mail address.</summary>
+    /// <summary>
+    /// An object or an argument is not valid, for example a badly formed user name or e-mail address.
+    /// </summary>
     InvalidObject = 2,
 
     /// <summary>The object does not exist.</summary>
@@ -76,6 +79,8 @@ public enum HestiaCpReturnCode
     /// <summary>The panel refused the API call from this address or with this key.</summary>
     ApiAccessDenied = 22,
 
-    /// <summary>The panel answered a number that is not one of its documented return codes. Assigned by this plugin.</summary>
+    /// <summary>
+    /// The panel answered a number that is not one of its documented return codes. Assigned by this plugin.
+    /// </summary>
     Unrecognized = 1000,
 }

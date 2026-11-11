@@ -4,7 +4,7 @@ using Innovayse.Hostpanel.Plugins.HestiaCp.Domain.Enums;
 namespace Innovayse.Hostpanel.Plugins.HestiaCp.Tests.Domain;
 
 /// <summary>The two shapes of a command answer: data, or the code that says why there is none.</summary>
-public class HestiaCpReplyTests
+public sealed class HestiaCpReplyTests
 {
     /// <summary>A success carries its value and the Ok code.</summary>
     [Fact]
@@ -32,5 +32,12 @@ public class HestiaCpReplyTests
     public void Failure_WithOk_Throws()
     {
         Assert.Throws<ArgumentException>(() => HestiaCpReply<string>.Failure(HestiaCpReturnCode.Ok));
+    }
+
+    /// <summary>A success without a value is refused, so a success always carries its data.</summary>
+    [Fact]
+    public void Success_WithNull_Throws()
+    {
+        Assert.Throws<ArgumentNullException>(() => HestiaCpReply<string>.Success(null!));
     }
 }
