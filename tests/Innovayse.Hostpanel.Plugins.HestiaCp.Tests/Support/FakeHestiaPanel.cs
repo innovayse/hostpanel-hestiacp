@@ -1,0 +1,357 @@
+using System.Net;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using System.Web;
+
+namespace Innovayse.Hostpanel.Plugins.HestiaCp.Tests.Support;
+
+/// <summary>
+/// The fake HestiaCP: an HTTP handler that holds users, domains and packages in memory and answers the commands the plugin
+/// sends the way the panel's API does (a return code for <c>returncode=yes</c>, JSON for a list command, text for a
+/// failed list command). It is the outside boundary, so it is faked; everything of the plugin runs for real against it.
+/// The return codes are written as numbers here on purpose: the tests then check the plugin's own enum against the
+/// numbers the panel sends.
+/// </summary>
+internal sealed partial class FakeHestiaPanel : HttpMessageHandler
+{
+    /// <summary>The access key the fake accepts. Synthetic.</summary>
+    public const string AccessKey = "KEYID1234:synthetic-secret-value";
+
+    /// <summary>The user name of the panel administrator the fake starts with.</summary>
+    public const string AdministratorName = "admin";
+
+    /// <summary>The return code of a command that worked.</summary>
+    private const int Ok = 0;
+
+    /// <summary>The return code of an invalid argument.</summary>
+    private const int InvalidObject = 2;
+
+    /// <summary>The return code of an object that does not exist.</summary>
+    private const int NotExist = 3;
+
+    /// <summary>The return code of an object that already exists.</summary>
+    private const int Exists = 4;
+
+    /// <summary>The return code of an object that is already suspended.</summary>
+    private const int AlreadySuspended = 5;
+
+    /// <summary>The return code of an object that is already active.</summary>
+    private const int AlreadyUnsuspended = 6;
+
+    /// <summary>The return code of an object another object uses.</summary>
+    private const int InUse = 7;
+
+    /// <summary>The return code of a rejected password.</summary>
+    private const int PasswordRejected = 9;
+
+    /// <summary>The shortest password the fake accepts.</summary>
+    private const int MinimumPasswordLength = 8;
+
+    /// <summary>The users of the fake, by name.</summary>
+    private readonly Dictionary<string, FakeHestiaUser> _users = new(StringComparer.Ordinal);
+
+    /// <summary>The package names the fake has.</summary>
+    private readonly HashSet<string> _packages = new(StringComparer.Ordinal) { "default", "premium" };
+
+    /// <summary>Initializes the fake with the administrator and two packages.</summary>
+    public FakeHestiaPanel()
+    {
+        _users[AdministratorName] = new FakeHestiaUser { Role = "admin", Package = "default", Email = "admin@panel.example.test" };
+    }
+
+    /// <summary>Gets every command received, in order.</summary>
+    public List<RecordedCommand> Commands { get; } = [];
+
+    /// <summary>Gets or sets an HTTP status the fake answers to every request instead of working, or <see langword="null"/> for normal behaviour.</summary>
+    public HttpStatusCode? ForcedStatus { get; set; }
+
+    /// <summary>Gets or sets a body the fake answers to every authenticated request instead of working, or <see langword="null"/> for normal behaviour.</summary>
+    public string? ForcedBody { get; set; }
+
+    /// <summary>Gets or sets an exception the fake throws for every request, as a refused connection would, or <see langword="null"/> for normal behaviour.</summary>
+    public Exception? Failure { get; set; }
+
+    /// <summary>Gets or sets a value indicating whether <c>v-add-domain</c> refuses every domain.</summary>
+    public bool RefuseDomains { get; set; }
+
+    /// <summary>Gets or sets a value indicating whether <c>v-delete-user</c> refuses to delete anything.</summary>
+    public bool RefuseDelete { get; set; }
+
+    /// <summary>Adds a user to the fake.</summary>
+    /// <param name="name">The user name.</param>
+    /// <param name="package">The package the user is on.</param>
+    /// <param name="domain">The web domain the user holds, or <see langword="null"/> for none.</param>
+    /// <returns>The user, so the test can adjust it.</returns>
+    public FakeHestiaUser AddUser(string name, string package = "default", string? domain = null)
+    {
+        var user = new FakeHestiaUser { Package = package, Email = name + "@client.example.test", Password = "Initial-Pass-1" };
+        if (domain is not null)
+        {
+            user.Domains.Add(domain);
+        }
+
+        _users[name] = user;
+        return user;
+    }
+
+    /// <summary>Reads a user of the fake.</summary>
+    /// <param name="name">The user name.</param>
+    /// <returns>The user, or <see langword="null"/> when there is none.</returns>
+    public FakeHestiaUser? FindUser(string name)
+    {
+        return _users.GetValueOrDefault(name);
+    }
+
+    /// <summary>A valid user name: lower case letters, digits, dash and underscore, starting with a letter.</summary>
+    /// <returns>The pattern.</returns>
+    [GeneratedRegex("^[a-z][a-z0-9_-]{0,31}$", RegexOptions.CultureInvariant)]
+    private static partial Regex UserNamePattern();
+
+    /// <summary>Answers a request from the in-memory panel and records it.</summary>
+    /// <param name="request">The request.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The panel's answer.</returns>
+    protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    {
+        var body = request.Content is null ? string.Empty : await request.Content.ReadAsStringAsync(cancellationToken);
+        var form = HttpUtility.ParseQueryString(body);
+        var arguments = new List<string>();
+        for (var index = 1; form["arg" + index] is { } value; index++)
+        {
+            arguments.Add(value);
+        }
+
+        var command = form["cmd"] ?? string.Empty;
+        var returnCodeOnly = form["returncode"] == "yes";
+        Commands.Add(new RecordedCommand(request.RequestUri!, command, arguments, returnCodeOnly, form["hash"], body));
+
+        if (Failure is not null)
+        {
+            throw Failure;
+        }
+
+        if (ForcedStatus is { } status)
+        {
+            return Reply(status, "unavailable");
+        }
+
+        if (form["hash"] != AccessKey)
+        {
+            return Reply(HttpStatusCode.Unauthorized, "Error: authentication failed");
+        }
+
+        if (ForcedBody is { } forced)
+        {
+            return Reply(HttpStatusCode.OK, forced);
+        }
+
+        var (code, json) = Execute(command, arguments);
+        if (returnCodeOnly)
+        {
+            return Reply(HttpStatusCode.OK, code.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        }
+
+        return Reply(HttpStatusCode.OK, code == Ok && json is not null ? json : "Error: the command failed");
+    }
+
+    /// <summary>Builds a plain text response.</summary>
+    /// <param name="status">The HTTP status.</param>
+    /// <param name="text">The body.</param>
+    /// <returns>The response.</returns>
+    private static HttpResponseMessage Reply(HttpStatusCode status, string text)
+    {
+        return new HttpResponseMessage(status) { Content = new StringContent(text) };
+    }
+
+    /// <summary>Runs one command against the in-memory state.</summary>
+    /// <param name="command">The command name.</param>
+    /// <param name="args">The arguments in order.</param>
+    /// <returns>The return code and, for a list command that worked, the JSON.</returns>
+    private (int Code, string? Json) Execute(string command, IReadOnlyList<string> args)
+    {
+        return command switch
+        {
+            "v-add-user" => (AddUserCommand(args), null),
+            "v-add-domain" => (AddDomainCommand(args), null),
+            "v-suspend-user" => (SetSuspended(args[0], suspended: true), null),
+            "v-unsuspend-user" => (SetSuspended(args[0], suspended: false), null),
+            "v-delete-user" => (DeleteUserCommand(args[0]), null),
+            "v-change-user-package" => (ChangePackageCommand(args[0], args[1]), null),
+            "v-change-user-password" => (ChangePasswordCommand(args[0], args[1]), null),
+            "v-list-user" => ListUserCommand(args[0]),
+            "v-list-users" => (Ok, Serialize(_users.ToDictionary(pair => pair.Key, pair => UserObject(pair.Value)))),
+            "v-list-web-domains" => ListDomainsCommand(args[0]),
+            "v-list-user-packages" => (Ok, Serialize(_packages.ToDictionary(name => name, _ => new Dictionary<string, string> { ["WEB_TEMPLATE"] = "default" }))),
+            "v-list-sys-config" => (Ok, Serialize(new Dictionary<string, Dictionary<string, string>> { ["config"] = new() { ["VERSION"] = "1.8.12" } })),
+            _ => (InvalidObject, null),
+        };
+    }
+
+    /// <summary>Runs <c>v-add-user</c>.</summary>
+    /// <param name="args">The user name, password, e-mail address, package and optionally the name.</param>
+    /// <returns>The return code.</returns>
+    private int AddUserCommand(IReadOnlyList<string> args)
+    {
+        if (!UserNamePattern().IsMatch(args[0]))
+        {
+            return InvalidObject;
+        }
+
+        if (_users.ContainsKey(args[0]))
+        {
+            return Exists;
+        }
+
+        if (!_packages.Contains(args[3]))
+        {
+            return NotExist;
+        }
+
+        _users[args[0]] = new FakeHestiaUser { Password = args[1], Email = args[2], Package = args[3] };
+        return Ok;
+    }
+
+    /// <summary>Runs <c>v-add-domain</c>.</summary>
+    /// <param name="args">The user name and the domain.</param>
+    /// <returns>The return code.</returns>
+    private int AddDomainCommand(IReadOnlyList<string> args)
+    {
+        if (RefuseDomains)
+        {
+            return InvalidObject;
+        }
+
+        if (!_users.TryGetValue(args[0], out var user))
+        {
+            return NotExist;
+        }
+
+        if (_users.Values.Any(other => other.Domains.Contains(args[1])))
+        {
+            return Exists;
+        }
+
+        user.Domains.Add(args[1]);
+        return Ok;
+    }
+
+    /// <summary>Runs <c>v-suspend-user</c> and <c>v-unsuspend-user</c>.</summary>
+    /// <param name="name">The user name.</param>
+    /// <param name="suspended">The wanted state.</param>
+    /// <returns>The return code.</returns>
+    private int SetSuspended(string name, bool suspended)
+    {
+        if (!_users.TryGetValue(name, out var user))
+        {
+            return NotExist;
+        }
+
+        if (user.Suspended == suspended)
+        {
+            return suspended ? AlreadySuspended : AlreadyUnsuspended;
+        }
+
+        user.Suspended = suspended;
+        return Ok;
+    }
+
+    /// <summary>Runs <c>v-delete-user</c>.</summary>
+    /// <param name="name">The user name.</param>
+    /// <returns>The return code.</returns>
+    private int DeleteUserCommand(string name)
+    {
+        if (!_users.ContainsKey(name))
+        {
+            return NotExist;
+        }
+
+        if (RefuseDelete)
+        {
+            return InUse;
+        }
+
+        _users.Remove(name);
+        return Ok;
+    }
+
+    /// <summary>Runs <c>v-change-user-package</c>.</summary>
+    /// <param name="name">The user name.</param>
+    /// <param name="package">The new package.</param>
+    /// <returns>The return code.</returns>
+    private int ChangePackageCommand(string name, string package)
+    {
+        if (!_users.TryGetValue(name, out var user) || !_packages.Contains(package))
+        {
+            return NotExist;
+        }
+
+        user.Package = package;
+        return Ok;
+    }
+
+    /// <summary>Runs <c>v-change-user-password</c>.</summary>
+    /// <param name="name">The user name.</param>
+    /// <param name="password">The new password.</param>
+    /// <returns>The return code.</returns>
+    private int ChangePasswordCommand(string name, string password)
+    {
+        if (!_users.TryGetValue(name, out var user))
+        {
+            return NotExist;
+        }
+
+        if (password.Length < MinimumPasswordLength)
+        {
+            return PasswordRejected;
+        }
+
+        user.Password = password;
+        return Ok;
+    }
+
+    /// <summary>Runs <c>v-list-user</c>.</summary>
+    /// <param name="name">The user name.</param>
+    /// <returns>The return code and the JSON of the one user.</returns>
+    private (int Code, string? Json) ListUserCommand(string name)
+    {
+        return _users.TryGetValue(name, out var user)
+            ? (Ok, Serialize(new Dictionary<string, Dictionary<string, string>> { [name] = UserObject(user) }))
+            : (NotExist, null);
+    }
+
+    /// <summary>Runs <c>v-list-web-domains</c>.</summary>
+    /// <param name="name">The user name.</param>
+    /// <returns>The return code and the JSON of the user's domains.</returns>
+    private (int Code, string? Json) ListDomainsCommand(string name)
+    {
+        return _users.TryGetValue(name, out var user)
+            ? (Ok, Serialize(user.Domains.ToDictionary(domain => domain, _ => new Dictionary<string, string> { ["IP"] = "192.0.2.10" })))
+            : (NotExist, null);
+    }
+
+    /// <summary>Prints a user the way <c>v-list-user</c> does: every value as text.</summary>
+    /// <param name="user">The user.</param>
+    /// <returns>The printed members the plugin reads, and one it does not.</returns>
+    private static Dictionary<string, string> UserObject(FakeHestiaUser user)
+    {
+        return new Dictionary<string, string>
+        {
+            ["PACKAGE"] = user.Package,
+            ["SUSPENDED"] = user.Suspended ? "yes" : "no",
+            ["ROLE"] = user.Role,
+            ["U_DISK"] = user.DiskUsed,
+            ["DISK_QUOTA"] = user.DiskQuota,
+            ["U_BANDWIDTH"] = user.BandwidthUsed,
+            ["BANDWIDTH"] = user.BandwidthQuota,
+            ["CONTACT"] = user.Email,
+        };
+    }
+
+    /// <summary>Writes a value as JSON.</summary>
+    /// <param name="value">The value.</param>
+    /// <returns>The JSON text.</returns>
+    private static string Serialize(object value)
+    {
+        return JsonSerializer.Serialize(value);
+    }
+}

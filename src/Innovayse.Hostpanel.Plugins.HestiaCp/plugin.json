@@ -1,0 +1,29 @@
+{
+  "manifestVersion": 2,
+  "id": "hestiacp",
+  "name": "HestiaCP",
+  "version": "1.0.0",
+  "author": "Innovayse",
+  "description": "Provisions hosting accounts on HestiaCP servers: create, suspend, unsuspend, terminate, change package and password, usage, connection test and account listing.",
+  "type": "Provisioning",
+  "category": "Hosting / Provisioning",
+  "color": "#b4204d",
+  "tags": ["hosting", "provisioning", "control-panel", "hestiacp"],
+  "icon": "assets/icon.svg",
+  "entryPoint": "Innovayse.Hostpanel.Plugins.HestiaCp.Application.HestiaCpProvisioningPlugin",
+  "sdkVersion": "1.0",
+  "license": "Proprietary",
+  "minHostVersion": "0.4.0",
+  "permissions": [],
+  "documentationUrl": "https://github.com/innovayse/hostpanel-hestiacp#readme",
+  "supportUrl": "https://github.com/innovayse/hostpanel-hestiacp/issues",
+  "showInIntegrations": true,
+  "integrationsCategory": "Provisioning",
+  "capabilities": [
+    "provisioningPanel"
+  ],
+  "serverModules": [
+    "hestiacp"
+  ],
+  "settings": []
+}

@@ -1,0 +1,47 @@
+using Innovayse.Hostpanel.Plugins.HestiaCp.Domain;
+
+namespace Innovayse.Hostpanel.Plugins.HestiaCp.Tests.Domain;
+
+/// <summary>Building the addresses of a HestiaCP server from the stored connection.</summary>
+public class HestiaCpAddressTests
+{
+    /// <summary>With no saved port the API is on HestiaCP's own port, over HTTPS when the server says so.</summary>
+    [Fact]
+    public void ApiUri_NoPort_UsesTheDefaultPortAndTheServersScheme()
+    {
+        Assert.Equal("https://panel.example.test:8083/api/", HestiaCpAddress.ApiUri("panel.example.test", null, true).AbsoluteUri);
+        Assert.Equal("http://panel.example.test:8083/api/", HestiaCpAddress.ApiUri("panel.example.test", null, false).AbsoluteUri);
+    }
+
+    /// <summary>A saved port is honoured.</summary>
+    [Fact]
+    public void ApiUri_SavedPort_UsesIt()
+    {
+        Assert.Equal("https://panel.example.test:9443/api/", HestiaCpAddress.ApiUri("panel.example.test", 9443, true).AbsoluteUri);
+    }
+
+    /// <summary>The login address is the panel's login page, a plain address with no query.</summary>
+    [Fact]
+    public void LoginUrl_Server_IsThePlainLoginPage()
+    {
+        Assert.Equal("https://panel.example.test:8083/login/", HestiaCpAddress.LoginUrl("panel.example.test", null, true));
+    }
+
+    /// <summary>An IPv6 literal is bracketed, so the address stays valid.</summary>
+    [Fact]
+    public void ApiUri_Ipv6Literal_IsBracketed()
+    {
+        Assert.Equal("https://[2001:db8::1]:8083/api/", HestiaCpAddress.ApiUri("2001:db8::1", null, true).AbsoluteUri);
+    }
+
+    /// <summary>A host that is empty or is not a host name is refused before any request is made.</summary>
+    /// <param name="host">The host.</param>
+    [Theory]
+    [InlineData("")]
+    [InlineData("  ")]
+    [InlineData("bad host/with path")]
+    public void ApiUri_InvalidHost_Throws(string host)
+    {
+        Assert.ThrowsAny<ArgumentException>(() => HestiaCpAddress.ApiUri(host, null, true));
+    }
+}
