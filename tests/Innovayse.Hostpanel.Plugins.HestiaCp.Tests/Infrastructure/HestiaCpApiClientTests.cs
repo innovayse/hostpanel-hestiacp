@@ -304,11 +304,13 @@ public sealed class HestiaCpApiClientTests
         Assert.True(Assert.Single(users, user => user.Name == "boss").IsAdministrator);
     }
 
-    /// <summary>A client cannot be built without the host's transport.</summary>
+    /// <summary>A client cannot be built without the host's transport or a clock.</summary>
     [Fact]
-    public void Constructor_NullTransport_Throws()
+    public void Constructor_NullDependency_Throws()
     {
-        Assert.Throws<ArgumentNullException>(() => new HestiaCpApiClient(null!));
+        Assert.Throws<ArgumentNullException>(() => new HestiaCpApiClient(null!, TimeProvider.System));
+        Assert.Throws<ArgumentNullException>(
+            () => new HestiaCpApiClient(new FakePanelTransport(_panel), null!));
     }
 
     /// <summary>A user that is null in the listing is a protocol failure, not a null reference.</summary>
