@@ -17,8 +17,29 @@ internal sealed class FakePanelTransport : IPanelTransport
         _panel = panel;
     }
 
+    /// <summary>Gets how many clients were asked for without a server.</summary>
+    public int PlainClients { get; private set; }
+
+    /// <summary>Gets the servers clients were asked for, in order.</summary>
+    public List<PanelServerConnection> ServerClients { get; } = [];
+
+    /// <inheritdoc/>
+    public HttpClient CreateClient(PanelServerConnection server)
+    {
+        ServerClients.Add(server);
+        return NewClient();
+    }
+
     /// <inheritdoc/>
     public HttpClient CreateClient()
+    {
+        PlainClients++;
+        return NewClient();
+    }
+
+    /// <summary>Builds a client that sends to the fake panel.</summary>
+    /// <returns>The client.</returns>
+    private HttpClient NewClient()
     {
         // The handler is shared across clients, as the host's pool is, so a client never disposes it.
         return new HttpClient(_panel, disposeHandler: false);

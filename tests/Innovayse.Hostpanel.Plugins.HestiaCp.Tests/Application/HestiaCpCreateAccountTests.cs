@@ -257,7 +257,7 @@ public sealed class HestiaCpCreateAccountTests
     {
         _harness.Panel.Failure = new HttpRequestException("connection refused");
 
-        await Assert.ThrowsAsync<HttpRequestException>(
+        await Assert.ThrowsAsync<HestiaCpProtocolException>(
             () => _harness.Plugin.CreateAccountAsync(_harness.CreateContext(), CancellationToken.None));
     }
 

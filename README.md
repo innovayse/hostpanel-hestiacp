@@ -8,7 +8,7 @@ A provisioning plugin for [Hostpanel](https://github.com/innovayse/hostpanel) th
 that references only the published `Hostpanel.Sdk` package and implements its `IProvisioningPanelPlugin` contract.
 
 - Plugin id: `hestiacp`, server module `hestiacp`, type `Provisioning`, manifest version 2, capability `provisioningPanel`.
-- SDK: `Hostpanel.Sdk` **3.5.0** from nuget.org, pinned in `Directory.Packages.props`.
+- SDK: `Hostpanel.Sdk` **3.7.0** from nuget.org, pinned in `Directory.Packages.props`.
 - Target: `net8.0`.
 - Owner and publisher: Innovayse. License: proprietary, all rights reserved by Innovayse (see `LICENSE`).
 

@@ -25,7 +25,7 @@ public sealed class HestiaCpApiClientTests
     /// <summary>Initializes the test with a client over the fake panel.</summary>
     public HestiaCpApiClientTests()
     {
-        _client = new HestiaCpApiClient(new FakePanelTransport(_panel));
+        _client = new HestiaCpApiClient(new FakePanelTransport(_panel), TimeProvider.System);
     }
 
     /// <summary>
@@ -261,9 +261,10 @@ public sealed class HestiaCpApiClientTests
     [Fact]
     public async Task ListUsersAsync_AnswerOverTheCap_Throws()
     {
-        _panel.ForcedBody = new string('x', (int)HestiaCpApiClient.MaxResponseBytes + 1);
+        _panel.ForcedBody = new string('x', HestiaCpApiClient.MaxResponseBytes + 1);
 
-        await Assert.ThrowsAsync<HttpRequestException>(() => _client.ListUsersAsync(_server, CancellationToken.None));
+        await Assert.ThrowsAsync<HestiaCpProtocolException>(
+            () => _client.ListUsersAsync(_server, CancellationToken.None));
     }
 
     /// <summary>A streamed answer with no length is cut off at the cap too, not read to its end.</summary>
@@ -273,7 +274,8 @@ public sealed class HestiaCpApiClientTests
     {
         _panel.StreamedBodyBytes = HestiaCpApiClient.MaxResponseBytes + 1;
 
-        await Assert.ThrowsAsync<HttpRequestException>(() => _client.ListUsersAsync(_server, CancellationToken.None));
+        await Assert.ThrowsAsync<HestiaCpProtocolException>(
+            () => _client.ListUsersAsync(_server, CancellationToken.None));
     }
 
     /// <summary>A panel that prints an empty version is a version of nothing, not a failure.</summary>
@@ -362,14 +364,14 @@ public sealed class HestiaCpApiClientTests
         Assert.DoesNotContain("unavailable", failure.Message);
     }
 
-    /// <summary>A refused connection reaches the caller as it is: the outcome is unknown.</summary>
+    /// <summary>A refused connection reaches the caller as the plugin's own error: the outcome is unknown.</summary>
     /// <returns>A task that completes when the check is done.</returns>
     [Fact]
     public async Task SuspendUserAsync_ConnectionRefused_Propagates()
     {
         _panel.Failure = new HttpRequestException("connection refused");
 
-        await Assert.ThrowsAsync<HttpRequestException>(
+        await Assert.ThrowsAsync<HestiaCpProtocolException>(
             () => _client.SuspendUserAsync(_server, "acme", CancellationToken.None));
     }
 

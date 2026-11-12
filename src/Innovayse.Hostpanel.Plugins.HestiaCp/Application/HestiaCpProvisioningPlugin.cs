@@ -59,7 +59,7 @@ public sealed class HestiaCpProvisioningPlugin : IProvisioningPanelPlugin
         ArgumentNullException.ThrowIfNull(logger);
         ArgumentNullException.ThrowIfNull(time);
         _logger = logger;
-        _api = new HestiaCpApiClient(transport);
+        _api = new HestiaCpApiClient(transport, time);
         _time = time;
     }
 
