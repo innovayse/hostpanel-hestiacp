@@ -6,6 +6,15 @@ All notable changes to this plugin are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.0.1]
+
+### Changed
+
+- Built on `Hostpanel.Sdk` 3.7.0.
+- The panel client is taken with `IPanelTransport.CreateClient(PanelServerConnection)`, so the operator's setting "accept a self signed certificate" works for a HestiaCP server.
+- Every call now goes through `PluginHttp`: it has a deadline, the answer is read with a 16 MiB bound, the final address is checked, and a refused or dropped connection, a timeout or an oversized answer arrives as the plugin's own `HestiaCpProtocolException` with no address in its message.
+- Tests: the SDK checks `PluginHttpContract.AssertRedirectIsNotFollowedAsync` and `PanelTransportContract` (self signed refused by default, accepted for the allowed server only) were added.
+
 ## [1.0.0]
 
 ### Added

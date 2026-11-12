@@ -150,11 +150,26 @@ internal sealed partial class FakeHestiaPanel : HttpMessageHandler
     [GeneratedRegex("^[a-z][a-z0-9_-]{0,31}$", RegexOptions.CultureInvariant)]
     private static partial Regex UserNamePattern();
 
-    /// <summary>Answers a request from the in-memory panel and records it.</summary>
+    /// <summary>
+    /// Answers a request from the in-memory panel and records it. The answer names its request, as the answer of a
+    /// real handler does, so the plugin can check where it came from.
+    /// </summary>
     /// <param name="request">The request.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>The panel's answer.</returns>
     protected override async Task<HttpResponseMessage> SendAsync(
+        HttpRequestMessage request, CancellationToken cancellationToken)
+    {
+        var response = await AnswerAsync(request, cancellationToken);
+        response.RequestMessage = request;
+        return response;
+    }
+
+    /// <summary>Works out the panel's answer to a request and records the request.</summary>
+    /// <param name="request">The request.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The panel's answer, without its request.</returns>
+    private async Task<HttpResponseMessage> AnswerAsync(
         HttpRequestMessage request, CancellationToken cancellationToken)
     {
         var body = request.Content is null ? string.Empty : await request.Content.ReadAsStringAsync(cancellationToken);

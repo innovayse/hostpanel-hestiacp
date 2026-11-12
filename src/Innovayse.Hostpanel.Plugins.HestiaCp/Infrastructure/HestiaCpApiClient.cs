@@ -1,5 +1,7 @@
 using System.Net;
+using System.Text;
 using System.Text.Json;
+using Hostpanel.Sdk.Plugins.Http;
 using Hostpanel.Sdk.Plugins.Provisioning;
 using Innovayse.Hostpanel.Plugins.HestiaCp.Application.Interfaces;
 using Innovayse.Hostpanel.Plugins.HestiaCp.Domain;
@@ -42,18 +44,27 @@ internal sealed class HestiaCpApiClient : IHestiaCpApi
     /// The most bytes of one answer the client reads: 16 MiB, far above a listing of thousands of users, so a server
     /// that streams on cannot fill memory.
     /// </summary>
-    internal const long MaxResponseBytes = 16L * 1024 * 1024;
+    internal const int MaxResponseBytes = 16 * 1024 * 1024;
+
+    /// <summary>How long one call may take, from the request to the last byte of the answer.</summary>
+    private static readonly TimeSpan CallTimeout = TimeSpan.FromSeconds(60);
 
     /// <summary>The host's transport, the only source of HTTP clients.</summary>
     private readonly IPanelTransport _transport;
 
+    /// <summary>The bounded send and read of the SDK; its clock is the one the plugin runs on.</summary>
+    private readonly PluginHttp _http;
+
     /// <summary>Initializes the client.</summary>
     /// <param name="transport">The host's transport, the only source of HTTP clients.</param>
-    /// <exception cref="ArgumentNullException"><paramref name="transport"/> is <see langword="null"/>.</exception>
-    public HestiaCpApiClient(IPanelTransport transport)
+    /// <param name="time">The clock the call deadlines run on.</param>
+    /// <exception cref="ArgumentNullException">A dependency is <see langword="null"/>.</exception>
+    public HestiaCpApiClient(IPanelTransport transport, TimeProvider time)
     {
         ArgumentNullException.ThrowIfNull(transport);
+        ArgumentNullException.ThrowIfNull(time);
         _transport = transport;
+        _http = new PluginHttp(time);
     }
 
     /// <inheritdoc/>
@@ -309,9 +320,10 @@ internal sealed class HestiaCpApiClient : IHestiaCpApi
     /// answered HTTP 401 or 403.
     /// </exception>
     /// <exception cref="HestiaCpProtocolException">
-    /// The server answered another HTTP error, which is not an answer of the HestiaCP API.
+    /// The server answered another HTTP error, which is not an answer of the HestiaCP API, or the call did not
+    /// complete (refused or dropped connection, a TLS error, the deadline, an answer over
+    /// <see cref="MaxResponseBytes"/>, or an answer from another address). The outcome is then unknown.
     /// </exception>
-    /// <exception cref="HttpRequestException">The answer is larger than <see cref="MaxResponseBytes"/>.</exception>
     /// <exception cref="HestiaCpServerSettingException">The saved host or port cannot name a panel.</exception>
     private async Task<string> SendAsync(
         PanelServerConnection server,
@@ -346,18 +358,31 @@ internal sealed class HestiaCpApiClient : IHestiaCpApi
         {
             Content = new FormUrlEncodedContent(fields),
         };
-        using var client = _transport.CreateClient();
-        client.MaxResponseContentBufferSize = MaxResponseBytes;
-        using var response = await client.SendAsync(request, ct);
-        if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
+        try
         {
-            throw new HestiaCpAccessRejectedException(
-                $"{HestiaCpCommandNames.For(command)} was refused with HTTP {(int)response.StatusCode}.");
-        }
+            using var client = _transport.CreateClient(server);
+            using var response = await _http.SendAsync(client, request, CallTimeout, ct);
+            PluginHttp.EnsureFinalHost(response, request.RequestUri!);
+            if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
+            {
+                throw new HestiaCpAccessRejectedException(
+                    $"{HestiaCpCommandNames.For(command)} was refused with HTTP {(int)response.StatusCode}.");
+            }
 
-        return response.IsSuccessStatusCode
-            ? await response.Content.ReadAsStringAsync(ct)
-            : throw new HestiaCpProtocolException(
-                $"{HestiaCpCommandNames.For(command)} was answered with HTTP {(int)response.StatusCode}.");
+            if (!response.IsSuccessStatusCode)
+            {
+                throw new HestiaCpProtocolException(
+                    $"{HestiaCpCommandNames.For(command)} was answered with HTTP {(int)response.StatusCode}.");
+            }
+
+            var body = await _http.ReadBoundedAsync(response, MaxResponseBytes, CallTimeout, ct);
+            return Encoding.UTF8.GetString(body);
+        }
+        catch (PluginHttpException fault)
+        {
+            // The one place a transport fault becomes the plugin's own error. The SDK message holds no address.
+            throw new HestiaCpProtocolException(
+                $"{HestiaCpCommandNames.For(command)} did not complete: {fault.Fault}.");
+        }
     }
 }
