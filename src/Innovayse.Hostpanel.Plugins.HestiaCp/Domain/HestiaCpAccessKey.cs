@@ -1,3 +1,5 @@
+using System.Diagnostics.CodeAnalysis;
+
 namespace Innovayse.Hostpanel.Plugins.HestiaCp.Domain;
 
 /// <summary>
@@ -24,7 +26,7 @@ public static class HestiaCpAccessKey
     /// characters joined by one colon, with no control character; the content of the two parts is not judged, only the
     /// panel knows the keys it issued.
     /// </returns>
-    public static bool IsValid(string? value)
+    public static bool IsValid([NotNullWhen(true)] string? value)
     {
         if (!HestiaCpArgument.IsSendable(value))
         {

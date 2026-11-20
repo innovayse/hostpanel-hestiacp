@@ -14,8 +14,8 @@ namespace Innovayse.Hostpanel.Plugins.HestiaCp.Application;
 /// <summary>
 /// The HestiaCP control panel as a Hostpanel provisioning plugin. A hosting account is a HestiaCP user with one domain
 /// (added with <c>v-add-domain</c>, which adds the web domain and, where the server runs those services, the DNS zone and
-/// the mail domain of the same name), and the user name is the account reference the host stores. One instance serves every HestiaCP server: the
-/// server and its access key arrive in each call, and nothing is kept between calls.
+/// the mail domain of the same name), and the user name is the account reference the host stores. One instance serves
+/// every HestiaCP server: the server and its access key arrive in each call, and nothing is kept between calls.
 /// </summary>
 /// <remarks>
 /// Every operation honours the idempotency promises of <see cref="IProvisioningPanelPlugin"/>: a refusal that means the
