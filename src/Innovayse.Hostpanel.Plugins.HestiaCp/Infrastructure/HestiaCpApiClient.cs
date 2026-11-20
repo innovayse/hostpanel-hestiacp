@@ -257,8 +257,8 @@ internal sealed class HestiaCpApiClient : IHestiaCpApi
             return HestiaCpReply<T>.Success(value);
         }
 
-        // Not JSON: the command failed, and a failed list command prints no code of its own. Ask the same read again
-        // for the code.
+        // Not JSON: the command failed (HTTP 400 or 422 with a text body, or an older panel's HTTP 200 with text), and a
+        // failed list command prints no code of its own. Ask the same read again for the code.
         var code = await RunAsync(server, command, arguments, ct);
         return code == HestiaCpReturnCode.Ok
             ? throw new HestiaCpProtocolException(
@@ -316,13 +316,14 @@ internal sealed class HestiaCpApiClient : IHestiaCpApi
     /// <param name="ct">Cancellation token.</param>
     /// <returns>The body of the answer; it is read, never logged or put in an exception.</returns>
     /// <exception cref="HestiaCpAccessRejectedException">
-    /// No usable key is saved (none, or one with a control character), in which case no request is made, or the server
-    /// answered HTTP 401 or 403.
+    /// No usable key is saved (none, or one that is not <c>ACCESS_KEY_ID:SECRET_KEY</c>), in which case no request is
+    /// made, or the server answered HTTP 401 or 403.
     /// </exception>
     /// <exception cref="HestiaCpProtocolException">
-    /// The server answered another HTTP error, which is not an answer of the HestiaCP API, or the call did not
-    /// complete (refused or dropped connection, a TLS error, the deadline, an answer over
-    /// <see cref="MaxResponseBytes"/>, or an answer from another address). The outcome is then unknown.
+    /// The server answered another HTTP error, which is not an answer of the HestiaCP API (a failed list command that
+    /// answers 400 or 422 is one), or the call did not complete (refused or dropped connection, a TLS error, the
+    /// deadline, an answer over <see cref="MaxResponseBytes"/>, or an answer from another address). The outcome is then
+    /// unknown.
     /// </exception>
     /// <exception cref="HestiaCpServerSettingException">The saved host or port cannot name a panel.</exception>
     private async Task<string> SendAsync(
@@ -332,9 +333,10 @@ internal sealed class HestiaCpApiClient : IHestiaCpApi
         bool returnCodeOnly,
         CancellationToken ct)
     {
-        if (string.IsNullOrWhiteSpace(server.AccessHash) || !HestiaCpArgument.IsSendable(server.AccessHash))
+        if (!HestiaCpAccessKey.IsValid(server.AccessHash))
         {
-            throw new HestiaCpAccessRejectedException("The server has no usable access key saved.");
+            throw new HestiaCpAccessRejectedException(
+                "The server has no usable access key saved: it must be ACCESS_KEY_ID:SECRET_KEY.");
         }
 
         var fields = new List<KeyValuePair<string, string>>
@@ -369,7 +371,12 @@ internal sealed class HestiaCpApiClient : IHestiaCpApi
                     $"{HestiaCpCommandNames.For(command)} was refused with HTTP {(int)response.StatusCode}.");
             }
 
-            if (!response.IsSuccessStatusCode)
+            // A list command that fails answers its own error status with a text body (400, or 422 for an invalid
+            // object) and no code, so the caller asks again for the code. With the return code switched on, a failed
+            // command is answered HTTP 200 and the code, so any other error status there is not the panel's API.
+            var failedList = !returnCodeOnly && response.StatusCode is HttpStatusCode.BadRequest
+                or HttpStatusCode.UnprocessableEntity;
+            if (!response.IsSuccessStatusCode && !failedList)
             {
                 throw new HestiaCpProtocolException(
                     $"{HestiaCpCommandNames.For(command)} was answered with HTTP {(int)response.StatusCode}.");

@@ -1,6 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 using Hostpanel.Sdk.Plugins.Enums;
 using Hostpanel.Sdk.Plugins.Provisioning;
+using Hostpanel.Sdk.Plugins.Results;
 using Innovayse.Hostpanel.Plugins.HestiaCp.Application.Interfaces;
 using Innovayse.Hostpanel.Plugins.HestiaCp.Domain;
 using Innovayse.Hostpanel.Plugins.HestiaCp.Domain.Enums;
@@ -11,9 +12,10 @@ using Microsoft.Extensions.Logging;
 namespace Innovayse.Hostpanel.Plugins.HestiaCp.Application;
 
 /// <summary>
-/// The HestiaCP control panel as a Hostpanel provisioning plugin. A hosting account is a HestiaCP user with one web
-/// domain, and the user name is the account reference the host stores. One instance serves every HestiaCP server: the
-/// server and its access key arrive in each call, and nothing is kept between calls.
+/// The HestiaCP control panel as a Hostpanel provisioning plugin. A hosting account is a HestiaCP user with one domain
+/// (added with <c>v-add-domain</c>, which adds the web domain and, where the server runs those services, the DNS zone and
+/// the mail domain of the same name), and the user name is the account reference the host stores. One instance serves
+/// every HestiaCP server: the server and its access key arrive in each call, and nothing is kept between calls.
 /// </summary>
 /// <remarks>
 /// Every operation honours the idempotency promises of <see cref="IProvisioningPanelPlugin"/>: a refusal that means the
@@ -22,7 +24,7 @@ namespace Innovayse.Hostpanel.Plugins.HestiaCp.Application;
 /// panel failure that says nothing about the account (busy, broken, a disabled API, a rejected key) is thrown, so the
 /// host retries, and is never turned into a refusal.
 /// </remarks>
-public sealed class HestiaCpProvisioningPlugin : IProvisioningPanelPlugin
+public sealed class HestiaCpProvisioningPlugin : IProvisioningPanelLoginPlugin
 {
     /// <summary>Structured logger; it receives return codes and ids, never a password, a key or panel text.</summary>
     private readonly ILogger<HestiaCpProvisioningPlugin> _logger;
@@ -405,8 +407,10 @@ public sealed class HestiaCpProvisioningPlugin : IProvisioningPanelPlugin
 
     /// <inheritdoc/>
     /// <remarks>
-    /// HestiaCP lists every user in one answer, so there is one page and no cursor. Administrators are not hosting
-    /// accounts and are left out.
+    /// <c>v-list-users</c> prints every user in one answer and takes no offset or key to start after, so the listing is
+    /// always one page and <see cref="PanelAccountListResult.NextCursor"/> is always <see langword="null"/>, whatever the
+    /// cursor of the call: a cursor added here would have nothing to cut on. Administrators are not hosting accounts
+    /// and are left out.
     /// </remarks>
     public async Task<PanelAccountListResult> ListAccountsAsync(PanelListAccountsContext context, CancellationToken ct)
     {
@@ -425,6 +429,44 @@ public sealed class HestiaCpProvisioningPlugin : IProvisioningPanelPlugin
             .Select(user => HestiaCpAccountMapper.ToAccount(user, loginUrl))
             .ToList();
         return PanelAccountListResult.Page(accounts, null);
+    }
+
+    /// <inheritdoc/>
+    /// <remarks>
+    /// The details are the user name, the first domain of the account, the server's address and the address of the
+    /// panel's login page. HestiaCP never reveals a password, so none is returned. The domain list also tells whether
+    /// the account exists: <c>v-list-web-domains</c> answers "not exist" for an unknown user.
+    /// </remarks>
+    public async Task<ValueResult<PanelLoginDetails, PanelRefusalReason>> GetLoginDetailsAsync(
+        PanelAccountContext context, CancellationToken ct)
+    {
+        if (!TryReference(context.Service, out var userName))
+        {
+            return ValueResult<PanelLoginDetails, PanelRefusalReason>.NotFound();
+        }
+
+        var domains = await _api.ListWebDomainsAsync(context.Server, userName, ct);
+        if (!domains.TryGet(out var names))
+        {
+            return domains.Code == HestiaCpReturnCode.NotExist
+                ? ValueResult<PanelLoginDetails, PanelRefusalReason>.NotFound()
+                : ValueResult<PanelLoginDetails, PanelRefusalReason>.Refused(
+                    Refusal(
+                        nameof(GetLoginDetailsAsync),
+                        context.Server,
+                        context.Service,
+                        domains.Code,
+                        HestiaCpRefusals.ForOther(domains.Code)));
+        }
+
+        var server = context.Server;
+        return ValueResult<PanelLoginDetails, PanelRefusalReason>.Done(
+            new PanelLoginDetails(
+                userName,
+                null,
+                names.FirstOrDefault(),
+                server.IpAddress,
+                HestiaCpAddress.LoginUrl(server.Hostname, server.Port, server.UseSsl)));
     }
 
     /// <summary>

@@ -52,13 +52,13 @@ public static class HestiaCpReturnCodes
     }
 
     /// <summary>
-    /// Tells whether a code means the host's configuration of the server is wrong: the API is disabled on the panel, or
-    /// the panel refuses this address or key.
+    /// Tells whether a code means the host's configuration of the server is wrong: the API is disabled on the panel. A
+    /// refused address or key is answered with HTTP 401 and never reaches a return code.
     /// </summary>
     /// <param name="code">The code.</param>
-    /// <returns><see langword="true"/> for a disabled API or a refused call.</returns>
+    /// <returns><see langword="true"/> for a disabled API.</returns>
     public static bool IsAccessRejected(HestiaCpReturnCode code)
     {
-        return code is HestiaCpReturnCode.ApiDisabled or HestiaCpReturnCode.ApiAccessDenied;
+        return code is HestiaCpReturnCode.ApiDisabled;
     }
 }

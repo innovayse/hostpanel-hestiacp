@@ -14,8 +14,11 @@ namespace Innovayse.Hostpanel.Plugins.HestiaCp.Tests.Support;
 /// </summary>
 internal sealed partial class FakeHestiaPanel : HttpMessageHandler
 {
-    /// <summary>The access key the fake accepts. Synthetic.</summary>
-    public const string AccessKey = "KEYID1234:synthetic-secret-value";
+    /// <summary>The access key the fake accepts, in the shape the panel reads (20 and 40 characters). Synthetic.</summary>
+    public const string AccessKey = "KEYID123456789012345:synthetic-secret-value-0123456789abcdefg";
+
+    /// <summary>A well formed access key the fake does not know, so it answers HTTP 401. Synthetic.</summary>
+    public const string WrongAccessKey = "OTHERID1234567890123:wrong-secret-value-0123456789abcdefghijk";
 
     /// <summary>The user name of the panel administrator the fake starts with.</summary>
     public const string AdministratorName = "admin";
@@ -63,6 +66,11 @@ internal sealed partial class FakeHestiaPanel : HttpMessageHandler
 
     /// <summary>Gets every command received, in order.</summary>
     public List<RecordedCommand> Commands { get; } = [];
+
+    /// <summary>
+    /// Gets or sets the HTTP status a failed list command is answered with; the default is 400, as the panel answers.
+    /// </summary>
+    public HttpStatusCode ForcedFailedListStatus { get; set; } = HttpStatusCode.BadRequest;
 
     /// <summary>
     /// Gets or sets an HTTP status the fake answers to every request instead of working, or
@@ -221,7 +229,10 @@ internal sealed partial class FakeHestiaPanel : HttpMessageHandler
             return Reply(HttpStatusCode.OK, code.ToString(System.Globalization.CultureInfo.InvariantCulture));
         }
 
-        return Reply(HttpStatusCode.OK, code == Ok && json is not null ? json : "Error: the command failed");
+        // A failed list command answers HTTP 400 with a text body and no code, as the panel does.
+        return code == Ok && json is not null
+            ? Reply(HttpStatusCode.OK, json)
+            : Reply(ForcedFailedListStatus, "Error: the command failed");
     }
 
     /// <summary>Builds a plain text response.</summary>

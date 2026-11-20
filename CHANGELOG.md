@@ -6,6 +6,33 @@ All notable changes to this plugin are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.1.0]
+
+### Added
+
+- Login details: the plugin implements `IProvisioningPanelLoginPlugin` and lists the `provisioningPanelLogin` capability. The
+  client sees the user name, the first domain of the account, the server's address and the address of the panel's login page,
+  and no password, because HestiaCP never reveals one.
+- The access key is checked for its shape in the Domain (`HestiaCpAccessKey`): one colon, a key id of 20 and a secret of 40
+  characters, the shape HestiaCP reads as an access key. A key of another shape is raised as a rejected key without a
+  request, and the README says which commands the key must be allowed.
+
+### Changed
+
+- `minHostVersion` is 0.7.0 (it was 0.4.0). The plugin declares the `provisioningPanelLogin` capability (SDK 3.9.0), and
+  0.7.0 is the first host release that reads it. An older host would refuse the manifest.
+- Built on `Hostpanel.Sdk` 3.10.0.
+- A failed list command is read as HestiaCP answers it today: HTTP 400, or 422 for an invalid object, with a text body. The
+  client asks for the return code again, so an unknown user is answered as not found instead of being raised as a foreign
+  server. An answer of HTTP 200 with text, which an older panel gives, takes the same path.
+- Return code 22 is gone. The HestiaCP source defines no such code; 21 is the disabled API. A 22 is now an unrecognised code and
+  is raised.
+- The README separates what was read from the HestiaCP source (the failure answers, the return codes, the argument order of
+  `v-add-user`, the members of the listings, the key shape) from what still needs a live server, and says that
+  `v-add-domain` adds the web domain, and the DNS zone and mail domain where the server has them.
+- The doc comment of the account listing says it is always one page and why, so no cursor is added later.
+- Tests pin that a create refused over its domain leaves no user and that the next attempt creates the account.
+
 ## [1.0.1]
 
 ### Changed

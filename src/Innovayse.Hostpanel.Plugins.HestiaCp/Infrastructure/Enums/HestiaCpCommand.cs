@@ -8,7 +8,7 @@ internal enum HestiaCpCommand
     /// <summary>Creates a user.</summary>
     AddUser = 1,
 
-    /// <summary>Adds a web domain to a user.</summary>
+    /// <summary>Adds a domain to a user: the web domain, and the DNS zone and mail domain where the server has them.</summary>
     AddDomain = 2,
 
     /// <summary>Suspends a user.</summary>

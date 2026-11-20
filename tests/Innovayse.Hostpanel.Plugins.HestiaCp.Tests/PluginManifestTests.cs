@@ -43,14 +43,19 @@ public sealed class PluginManifestTests
         Assert.True(manifest.ShowInIntegrations);
     }
 
-    /// <summary>The manifest promises the panel capability, and the entry point really is a panel plugin.</summary>
+    /// <summary>
+    /// The manifest promises the panel and the login capability, and the entry point really implements both contracts.
+    /// </summary>
     [Fact]
-    public void Manifest_PromisesThePanelCapabilityTheCodeHas()
+    public void Manifest_PromisesThePanelCapabilitiesTheCodeHas()
     {
         var manifest = Load();
 
-        Assert.Equal(new[] { PluginCapabilities.ProvisioningPanel }, manifest.Capabilities.ToArray());
+        Assert.Equal(
+            new[] { PluginCapabilities.ProvisioningPanel, PluginCapabilities.ProvisioningPanelLogin },
+            manifest.Capabilities.ToArray());
         Assert.True(typeof(IProvisioningPanelPlugin).IsAssignableFrom(typeof(HestiaCpProvisioningPlugin)));
+        Assert.True(typeof(IProvisioningPanelLoginPlugin).IsAssignableFrom(typeof(HestiaCpProvisioningPlugin)));
     }
 
     /// <summary>The server module list is valid and names the module the code serves.</summary>
@@ -165,5 +170,14 @@ public sealed class PluginManifestTests
                 }
             }
         }
+    }
+
+    /// <summary>
+    /// The plugin asks the transport for the client of a server (SDK 3.7.0) and declares the login capability (SDK 3.9.0), so it needs a host that reads both: 0.7.0, the first host release that knows the capability. An older host would throw a missing method error or refuse the manifest.
+    /// </summary>
+    [Fact]
+    public void Manifest_MinHostVersion_IsTheFirstHostThatReadsTheDeclaredCapabilities()
+    {
+        Assert.Equal("0.7.0", Load().MinHostVersion);
     }
 }

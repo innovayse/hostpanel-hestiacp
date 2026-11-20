@@ -1,7 +1,7 @@
 namespace Innovayse.Hostpanel.Plugins.HestiaCp.Domain.Enums;
 
 /// <summary>
-/// The answer of one HestiaCP command. The values up to <see cref="ApiAccessDenied"/> are HestiaCP's own return codes
+/// The answer of one HestiaCP command. The values up to <see cref="ApiDisabled"/> are HestiaCP's own return codes
 /// and keep their numbers, because the panel sends the number; the value 1000 is assigned by this plugin for an answer
 /// that carries no HestiaCP code.
 /// </summary>
@@ -72,11 +72,11 @@ public enum HestiaCpReturnCode
     /// <summary>A service restart failed.</summary>
     RestartFailed = 20,
 
-    /// <summary>The API has been disabled on the panel.</summary>
+    /// <summary>
+    /// The API has been disabled on the panel (<c>E_API_DISABLED</c> of the panel's web code; the shell commands use the
+    /// same number for a failed backup, which this plugin never runs).
+    /// </summary>
     ApiDisabled = 21,
-
-    /// <summary>The panel refused the API call from this address or with this key.</summary>
-    ApiAccessDenied = 22,
 
     /// <summary>
     /// The panel answered a number that is not one of its documented return codes. Assigned by this plugin.
