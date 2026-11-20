@@ -53,7 +53,7 @@ public sealed class HestiaCpAccountOperationsTests
     {
         _harness.Panel.AddUser("acme");
         var context = new PanelSuspendContext(
-            PluginHarness.Connection("OTHER:key"), PluginHarness.ServiceOf("acme"), "overdue");
+            PluginHarness.Connection(FakeHestiaPanel.WrongAccessKey), PluginHarness.ServiceOf("acme"), "overdue");
 
         await Assert.ThrowsAsync<HestiaCpAccessRejectedException>(
             () => _harness.Plugin.SuspendAccountAsync(context, CancellationToken.None));

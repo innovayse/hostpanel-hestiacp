@@ -102,6 +102,25 @@ public sealed class HestiaCpCreateAccountTests
     }
 
     /// <summary>
+    /// After a refused domain removed the new user, the next attempt starts clean: it creates the user and the domain
+    /// as the first one would, and answers Succeeded, not AlreadyApplied.
+    /// </summary>
+    /// <returns>A task that completes when the check is done.</returns>
+    [Fact]
+    public async Task CreateAccount_RetryAfterARefusedDomain_CreatesTheAccount()
+    {
+        _harness.Panel.RefuseDomains = true;
+        await _harness.Plugin.CreateAccountAsync(_harness.CreateContext(), CancellationToken.None);
+        _harness.Panel.RefuseDomains = false;
+
+        var result = await _harness.Plugin.CreateAccountAsync(_harness.CreateContext(), CancellationToken.None);
+
+        Assert.Equal(PanelOperationOutcome.Succeeded, result.Outcome);
+        Assert.Equal("acme", result.ProvisioningRef);
+        Assert.Single(_harness.Panel.FindUser("acme")!.Domains);
+    }
+
+    /// <summary>
     /// When the user cannot be removed after a refused domain, the state is unknown and the call
     /// fails instead of answering.
     /// </summary>
@@ -155,7 +174,7 @@ public sealed class HestiaCpCreateAccountTests
     [Fact]
     public async Task CreateAccount_WrongKey_ThrowsAccessRejected()
     {
-        var context = _harness.CreateContext() with { Server = PluginHarness.Connection("OTHER:key") };
+        var context = _harness.CreateContext() with { Server = PluginHarness.Connection(FakeHestiaPanel.WrongAccessKey) };
 
         await Assert.ThrowsAsync<HestiaCpAccessRejectedException>(
             () => _harness.Plugin.CreateAccountAsync(context, CancellationToken.None));

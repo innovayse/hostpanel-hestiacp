@@ -147,7 +147,8 @@ public sealed class HestiaCpApiClientTests
     }
 
     /// <summary>
-    /// A server with no saved key, or one that cannot be sent, is raised as a rejected key and nothing is sent.
+    /// A server with no saved key, one that cannot be sent, or one that is not <c>ACCESS_KEY_ID:SECRET_KEY</c> with the
+    /// lengths the panel reads, is raised as a rejected key and nothing is sent.
     /// </summary>
     /// <param name="key">The saved key.</param>
     /// <returns>A task that completes when the check is done.</returns>
@@ -155,6 +156,8 @@ public sealed class HestiaCpApiClientTests
     [InlineData(null)]
     [InlineData("")]
     [InlineData("KEY\r\nX:secret")]
+    [InlineData("KEYID1234:synthetic-secret-value")]
+    [InlineData("NOCOLONHERE")]
     public async Task SuspendUserAsync_NoUsableKey_ThrowsAccessRejectedWithoutARequest(string? key)
     {
         var failure = await Assert.ThrowsAsync<HestiaCpAccessRejectedException>(
@@ -169,7 +172,7 @@ public sealed class HestiaCpApiClientTests
     [Fact]
     public async Task Commands_WrongKey_ThrowAccessRejected()
     {
-        var wrong = PluginHarness.Connection("OTHER:key");
+        var wrong = PluginHarness.Connection(FakeHestiaPanel.WrongAccessKey);
 
         await Assert.ThrowsAsync<HestiaCpAccessRejectedException>(
             () => _client.SuspendUserAsync(wrong, "acme", CancellationToken.None));
@@ -193,6 +196,7 @@ public sealed class HestiaCpApiClientTests
     [InlineData("18")]
     [InlineData("19")]
     [InlineData("20")]
+    [InlineData("22")]
     [InlineData("99")]
     public async Task Command_CodeThatIsNotAnOutcome_ThrowsProtocolException(string number)
     {
@@ -213,17 +217,6 @@ public sealed class HestiaCpApiClientTests
     public async Task Command_ApiDisabled_ThrowsAccessRejected()
     {
         _panel.ForcedBody = "21";
-
-        await Assert.ThrowsAsync<HestiaCpAccessRejectedException>(
-            () => _client.SuspendUserAsync(_server, "acme", CancellationToken.None));
-    }
-
-    /// <summary>A refused API call, return code 22, is raised as a rejected key.</summary>
-    /// <returns>A task that completes when the check is done.</returns>
-    [Fact]
-    public async Task Command_ApiAccessDenied_ThrowsAccessRejected()
-    {
-        _panel.ForcedBody = "22";
 
         await Assert.ThrowsAsync<HestiaCpAccessRejectedException>(
             () => _client.SuspendUserAsync(_server, "acme", CancellationToken.None));
@@ -324,6 +317,38 @@ public sealed class HestiaCpApiClientTests
             () => _client.ListUsersAsync(_server, CancellationToken.None));
         await Assert.ThrowsAsync<HestiaCpProtocolException>(
             () => _client.GetUserAsync(_server, "acme", CancellationToken.None));
+    }
+
+    /// <summary>
+    /// A list command that fails answers HTTP 400, or 422 for an invalid object, with a text body: the code is asked for
+    /// again and answered, not raised as a foreign server.
+    /// </summary>
+    /// <param name="status">The HTTP status the failed list command is answered with.</param>
+    /// <returns>A task that completes when the check is done.</returns>
+    [Theory]
+    [InlineData(HttpStatusCode.BadRequest)]
+    [InlineData(HttpStatusCode.UnprocessableEntity)]
+    public async Task GetUserAsync_FailedListWithErrorStatus_AnswersTheCodeFromTheSecondAsk(HttpStatusCode status)
+    {
+        _panel.ForcedFailedListStatus = status;
+
+        var reply = await _client.GetUserAsync(_server, "ghost", CancellationToken.None);
+
+        Assert.Equal(HestiaCpReturnCode.NotExist, reply.Code);
+        Assert.Equal(2, _panel.Commands.Count);
+        Assert.False(_panel.Commands[0].ReturnCodeOnly);
+        Assert.True(_panel.Commands[1].ReturnCodeOnly);
+    }
+
+    /// <summary>With the return code switched on an error status is not a command failure, so it is raised.</summary>
+    /// <returns>A task that completes when the check is done.</returns>
+    [Fact]
+    public async Task SuspendUserAsync_BadRequest400_ThrowsProtocolException()
+    {
+        _panel.ForcedStatus = HttpStatusCode.BadRequest;
+
+        await Assert.ThrowsAsync<HestiaCpProtocolException>(
+            () => _client.SuspendUserAsync(_server, "acme", CancellationToken.None));
     }
 
     /// <summary>The 5xx answers are raised, whatever the status.</summary>

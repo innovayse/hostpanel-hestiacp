@@ -98,19 +98,6 @@ public sealed class HestiaCpFailureTests
         await Assert.ThrowsAsync<HestiaCpAccessRejectedException>(() => Run(operation, CancellationToken.None));
     }
 
-    /// <summary>A refused API call, return code 22, is raised as a rejected key for every operation.</summary>
-    /// <param name="operation">The operation.</param>
-    /// <returns>A task that completes when the check is done.</returns>
-    [Theory]
-    [MemberData(nameof(Operations))]
-    public async Task Operation_ApiAccessDenied_ThrowsAccessRejected(string operation)
-    {
-        _harness.Panel.AddUser("acme", domain: "acme.example.test");
-        _harness.Panel.ForcedBody = "22";
-
-        await Assert.ThrowsAsync<HestiaCpAccessRejectedException>(() => Run(operation, CancellationToken.None));
-    }
-
     /// <summary>A cancelled call throws as cancellation for every operation.</summary>
     /// <param name="operation">The operation.</param>
     /// <returns>A task that completes when the check is done.</returns>

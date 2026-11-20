@@ -34,7 +34,6 @@ public sealed class HestiaCpReturnCodesTests
     [InlineData("19", HestiaCpReturnCode.UpdateFailed)]
     [InlineData("20", HestiaCpReturnCode.RestartFailed)]
     [InlineData("21", HestiaCpReturnCode.ApiDisabled)]
-    [InlineData("22", HestiaCpReturnCode.ApiAccessDenied)]
     public void TryParse_DocumentedNumber_ReadsTheCode(string body, HestiaCpReturnCode expected)
     {
         Assert.Equal(expected, HestiaCpReturnCodes.TryParse(body)?.Code);
@@ -52,6 +51,7 @@ public sealed class HestiaCpReturnCodesTests
     /// </summary>
     /// <param name="body">The body the panel sends.</param>
     [Theory]
+    [InlineData("22")]
     [InlineData("23")]
     [InlineData("99")]
     [InlineData("1000")]
@@ -106,7 +106,6 @@ public sealed class HestiaCpReturnCodesTests
     [InlineData(HestiaCpReturnCode.UpdateFailed, false)]
     [InlineData(HestiaCpReturnCode.RestartFailed, false)]
     [InlineData(HestiaCpReturnCode.ApiDisabled, false)]
-    [InlineData(HestiaCpReturnCode.ApiAccessDenied, false)]
     [InlineData(HestiaCpReturnCode.Unrecognized, false)]
     public void IsOutcome_Code_ClassifiesIt(HestiaCpReturnCode code, bool expected)
     {
@@ -114,13 +113,12 @@ public sealed class HestiaCpReturnCodesTests
     }
 
     /// <summary>
-    /// Only a disabled API and a refused call mean the server setting is wrong; a key without the permission does not.
+    /// Only a disabled API means the server setting is wrong; a key without the permission does not.
     /// </summary>
     /// <param name="code">The code.</param>
     /// <param name="expected">Whether it is a rejected access.</param>
     [Theory]
     [InlineData(HestiaCpReturnCode.ApiDisabled, true)]
-    [InlineData(HestiaCpReturnCode.ApiAccessDenied, true)]
     [InlineData(HestiaCpReturnCode.Forbidden, false)]
     [InlineData(HestiaCpReturnCode.NotExist, false)]
     [InlineData(HestiaCpReturnCode.Ok, false)]

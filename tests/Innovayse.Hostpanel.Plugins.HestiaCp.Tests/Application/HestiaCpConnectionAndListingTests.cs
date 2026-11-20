@@ -49,7 +49,7 @@ public sealed class HestiaCpConnectionAndListingTests
     [Fact]
     public async Task TestConnection_WrongKey_IsAuthenticationFailed()
     {
-        var context = new PanelTestConnectionContext(PluginHarness.Connection("OTHER:key"));
+        var context = new PanelTestConnectionContext(PluginHarness.Connection(FakeHestiaPanel.WrongAccessKey));
 
         var result = await _harness.Plugin.TestConnectionAsync(context, CancellationToken.None);
 
@@ -128,18 +128,19 @@ public sealed class HestiaCpConnectionAndListingTests
     {
         await Assert.ThrowsAsync<HestiaCpAccessRejectedException>(
             () => _harness.Plugin.ListAccountsAsync(
-                new PanelListAccountsContext(PluginHarness.Connection("OTHER:key"), null), CancellationToken.None));
+                new PanelListAccountsContext(PluginHarness.Connection(FakeHestiaPanel.WrongAccessKey), null),
+                CancellationToken.None));
     }
 
     /// <summary>
-    /// A disabled API and a refused call are a failed authentication for the connection test, as a wrong key is.
+    /// A disabled API and a key without the permission are a failed authentication for the connection test, as a wrong
+    /// key is.
     /// </summary>
     /// <param name="code">The return code the panel answers.</param>
     /// <returns>A task that completes when the check is done.</returns>
     [Theory]
     [InlineData(10)]
     [InlineData(21)]
-    [InlineData(22)]
     public async Task TestConnection_AccessCodes_AreAuthenticationFailed(int code)
     {
         _harness.Panel.ForcedCodes["v-list-users"] = code;
@@ -202,6 +203,25 @@ public sealed class HestiaCpConnectionAndListingTests
         Assert.Equal(PanelOperationOutcome.Succeeded, result.Outcome);
         Assert.Equal(count, result.Accounts.Count);
         Assert.Equal(count, result.Accounts.Select(account => account.ProvisioningRef).Distinct().Count());
+        Assert.Null(result.NextCursor);
+    }
+
+    /// <summary>
+    /// The listing is always one page: a cursor from the host changes nothing, so following it never loops and never
+    /// skips an account.
+    /// </summary>
+    /// <returns>A task that completes when the check is done.</returns>
+    [Fact]
+    public async Task ListAccounts_WithACursor_IsStillTheWholeListWithoutANextCursor()
+    {
+        _harness.Panel.AddUser("acme");
+        _harness.Panel.AddUser("beta");
+
+        var result = await _harness.Plugin.ListAccountsAsync(
+            new PanelListAccountsContext(_harness.Server, "acme"), CancellationToken.None);
+
+        Assert.Equal(PanelOperationOutcome.Succeeded, result.Outcome);
+        Assert.Equal(2, result.Accounts.Count);
         Assert.Null(result.NextCursor);
     }
 

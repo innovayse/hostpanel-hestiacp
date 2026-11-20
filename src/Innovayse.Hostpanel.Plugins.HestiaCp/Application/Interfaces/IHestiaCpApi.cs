@@ -33,7 +33,11 @@ public interface IHestiaCpApi
         string? displayName,
         CancellationToken ct);
 
-    /// <summary>Adds a web domain to a user (<c>v-add-domain</c>).</summary>
+    /// <summary>
+    /// Adds a domain to a user with <c>v-add-domain</c>, which adds the web domain and, on a server that runs the
+    /// service and for a package that allows it, the DNS zone and the mail domain of the same name. The plugin sends no
+    /// separate command for either.
+    /// </summary>
     /// <param name="server">The server to run the command on.</param>
     /// <param name="userName">The owner of the domain.</param>
     /// <param name="domain">The domain name.</param>
