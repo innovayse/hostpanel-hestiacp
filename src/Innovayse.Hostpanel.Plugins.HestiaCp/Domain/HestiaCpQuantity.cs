@@ -2,7 +2,7 @@ using System.Globalization;
 
 namespace Innovayse.Hostpanel.Plugins.HestiaCp.Domain;
 
-/// <summary>Reads the sizes HestiaCP reports.</summary>
+/// <summary>Reads the sizes and the counts HestiaCP reports.</summary>
 public static class HestiaCpQuantity
 {
     /// <summary>The number of bytes in the megabyte HestiaCP counts in (1024 times 1024).</summary>
@@ -34,5 +34,17 @@ public static class HestiaCpQuantity
         }
 
         return (long)(value * BytesPerMegabyte);
+    }
+
+    /// <summary>Reads a count, such as the number of domains or databases, as HestiaCP prints it.</summary>
+    /// <param name="count">
+    /// The printed count: a non-negative whole number. The word <c>unlimited</c>, nothing or anything else unreadable
+    /// is no count.
+    /// </param>
+    /// <returns>The count, or <see langword="null"/> for an unlimited, missing or unreadable value.</returns>
+    public static int? CountFrom(string? count)
+    {
+        var parsed = int.TryParse(count, NumberStyles.None, CultureInfo.InvariantCulture, out var value);
+        return parsed ? value : null;
     }
 }

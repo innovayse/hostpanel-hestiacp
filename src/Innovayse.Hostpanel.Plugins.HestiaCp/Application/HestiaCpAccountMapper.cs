@@ -5,7 +5,8 @@ using Innovayse.Hostpanel.Plugins.HestiaCp.Domain;
 namespace Innovayse.Hostpanel.Plugins.HestiaCp.Application;
 
 /// <summary>
-/// Maps a HestiaCP user to the account and usage records of the host contract, in the one place that does it.
+/// Maps HestiaCP users and packages to the account, usage and package records of the host contract, in the one place
+/// that does it.
 /// </summary>
 internal static class HestiaCpAccountMapper
 {
@@ -27,7 +28,31 @@ internal static class HestiaCpAccountMapper
     /// <returns>The usage.</returns>
     public static PanelUsage ToUsage(HestiaCpUser user, DateTimeOffset readAt)
     {
+        // HestiaCP counts no inodes, so the inode figures stay empty.
         return new PanelUsage(
-            user.DiskUsedBytes, user.DiskLimitBytes, user.BandwidthUsedBytes, user.BandwidthLimitBytes, readAt);
+            user.DiskUsedBytes, user.DiskLimitBytes, user.BandwidthUsedBytes, user.BandwidthLimitBytes, readAt)
+        {
+            DomainsUsed = user.DomainsUsed,
+            DomainsLimit = user.DomainsLimit,
+            MailboxesUsed = user.MailboxesUsed,
+            MailboxesLimit = user.MailboxesLimit,
+            DatabasesUsed = user.DatabasesUsed,
+            DatabasesLimit = user.DatabasesLimit,
+        };
+    }
+
+    /// <summary>Maps a package to the package record of the host contract.</summary>
+    /// <param name="package">The package.</param>
+    /// <returns>The package with its limits; the inode quota is empty because HestiaCP has none.</returns>
+    public static PanelPackageDetails ToPackageDetails(HestiaCpPackage package)
+    {
+        return new PanelPackageDetails(
+            package.Name,
+            package.DiskLimitBytes,
+            package.BandwidthLimitBytes,
+            null,
+            package.MailboxesLimit,
+            package.DatabasesLimit,
+            package.DomainsLimit);
     }
 }

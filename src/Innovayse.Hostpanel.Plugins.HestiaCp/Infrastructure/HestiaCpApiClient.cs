@@ -175,12 +175,22 @@ internal sealed class HestiaCpApiClient : IHestiaCpApi
     }
 
     /// <inheritdoc/>
-    public async Task<HestiaCpReply<IReadOnlyList<string>>> ListPackagesAsync(
+    public async Task<HestiaCpReply<IReadOnlyList<HestiaCpPackage>>> ListPackagesAsync(
         PanelServerConnection server, CancellationToken ct)
     {
-        var reply = await QueryAsync<Dictionary<string, JsonElement>>(
+        var reply = await QueryAsync<Dictionary<string, HestiaCpPackageWire?>>(
             server, HestiaCpCommand.ListUserPackages, [HestiaCpCommandNames.JsonFormat], ct);
-        return KeysOf(reply);
+        if (!reply.TryGet(out var entries))
+        {
+            return HestiaCpReply<IReadOnlyList<HestiaCpPackage>>.Failure(reply.Code);
+        }
+
+        IReadOnlyList<HestiaCpPackage> packages = entries
+            .Select(entry => entry.Value is null
+                ? throw new HestiaCpProtocolException("The package listing held an empty package.")
+                : HestiaCpPackageMapper.ToPackage(entry.Key, entry.Value))
+            .ToList();
+        return HestiaCpReply<IReadOnlyList<HestiaCpPackage>>.Success(packages);
     }
 
     /// <inheritdoc/>

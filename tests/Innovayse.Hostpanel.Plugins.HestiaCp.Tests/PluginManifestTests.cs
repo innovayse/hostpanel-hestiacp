@@ -44,7 +44,8 @@ public sealed class PluginManifestTests
     }
 
     /// <summary>
-    /// The manifest promises the panel and the login capability, and the entry point really implements both contracts.
+    /// The manifest promises the panel, login and package listing capabilities, and the entry point really implements
+    /// the contracts.
     /// </summary>
     [Fact]
     public void Manifest_PromisesThePanelCapabilitiesTheCodeHas()
@@ -52,10 +53,16 @@ public sealed class PluginManifestTests
         var manifest = Load();
 
         Assert.Equal(
-            new[] { PluginCapabilities.ProvisioningPanel, PluginCapabilities.ProvisioningPanelLogin },
+            new[]
+            {
+                PluginCapabilities.ProvisioningPanel,
+                PluginCapabilities.ProvisioningPanelLogin,
+                PluginCapabilities.ProvisioningPanelPackages,
+            },
             manifest.Capabilities.ToArray());
         Assert.True(typeof(IProvisioningPanelPlugin).IsAssignableFrom(typeof(HestiaCpProvisioningPlugin)));
         Assert.True(typeof(IProvisioningPanelLoginPlugin).IsAssignableFrom(typeof(HestiaCpProvisioningPlugin)));
+        Assert.True(typeof(IProvisioningPanelPackagesPlugin).IsAssignableFrom(typeof(HestiaCpProvisioningPlugin)));
     }
 
     /// <summary>The server module list is valid and names the module the code serves.</summary>

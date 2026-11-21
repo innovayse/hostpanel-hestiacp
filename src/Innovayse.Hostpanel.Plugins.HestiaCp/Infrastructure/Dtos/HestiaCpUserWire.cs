@@ -35,4 +35,28 @@ internal sealed record HestiaCpUserWire
     /// <summary>Gets the traffic quota in megabytes, or <c>unlimited</c>.</summary>
     [JsonPropertyName("BANDWIDTH")]
     public string? BandwidthQuota { get; init; }
+
+    /// <summary>Gets the number of web domains in use.</summary>
+    [JsonPropertyName("U_WEB_DOMAINS")]
+    public string? WebDomainsUsed { get; init; }
+
+    /// <summary>Gets the number of web domains allowed, or <c>unlimited</c>.</summary>
+    [JsonPropertyName("WEB_DOMAINS")]
+    public string? WebDomainsQuota { get; init; }
+
+    /// <summary>Gets the number of mail accounts in use.</summary>
+    [JsonPropertyName("U_MAIL_ACCOUNTS")]
+    public string? MailAccountsUsed { get; init; }
+
+    /// <summary>Gets the number of mail accounts allowed, or <c>unlimited</c>.</summary>
+    [JsonPropertyName("MAIL_ACCOUNTS")]
+    public string? MailAccountsQuota { get; init; }
+
+    /// <summary>Gets the number of databases in use.</summary>
+    [JsonPropertyName("U_DATABASES")]
+    public string? DatabasesUsed { get; init; }
+
+    /// <summary>Gets the number of databases allowed, or <c>unlimited</c>.</summary>
+    [JsonPropertyName("DATABASES")]
+    public string? DatabasesQuota { get; init; }
 }

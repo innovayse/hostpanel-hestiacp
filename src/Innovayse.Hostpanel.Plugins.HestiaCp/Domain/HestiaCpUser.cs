@@ -11,6 +11,18 @@ namespace Innovayse.Hostpanel.Plugins.HestiaCp.Domain;
 /// <param name="BandwidthLimitBytes">
 /// The traffic quota, or <see langword="null"/> when unlimited or not reported.
 /// </param>
+/// <param name="DomainsUsed">The number of web domains in use, or <see langword="null"/> when not reported.</param>
+/// <param name="DomainsLimit">
+/// The number of web domains allowed, or <see langword="null"/> when unlimited or not reported.
+/// </param>
+/// <param name="MailboxesUsed">The number of mail accounts in use, or <see langword="null"/> when not reported.</param>
+/// <param name="MailboxesLimit">
+/// The number of mail accounts allowed, or <see langword="null"/> when unlimited or not reported.
+/// </param>
+/// <param name="DatabasesUsed">The number of databases in use, or <see langword="null"/> when not reported.</param>
+/// <param name="DatabasesLimit">
+/// The number of databases allowed, or <see langword="null"/> when unlimited or not reported.
+/// </param>
 public sealed record HestiaCpUser(
     string Name,
     string? Package,
@@ -19,4 +31,10 @@ public sealed record HestiaCpUser(
     long? DiskUsedBytes,
     long? DiskLimitBytes,
     long? BandwidthUsedBytes,
-    long? BandwidthLimitBytes);
+    long? BandwidthLimitBytes,
+    int? DomainsUsed,
+    int? DomainsLimit,
+    int? MailboxesUsed,
+    int? MailboxesLimit,
+    int? DatabasesUsed,
+    int? DatabasesLimit);

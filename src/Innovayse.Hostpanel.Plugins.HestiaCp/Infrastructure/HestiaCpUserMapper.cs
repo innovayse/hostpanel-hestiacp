@@ -26,6 +26,12 @@ internal static class HestiaCpUserMapper
             HestiaCpQuantity.BytesFromMegabytes(wire.DiskUsed),
             HestiaCpQuantity.BytesFromMegabytes(wire.DiskQuota),
             HestiaCpQuantity.BytesFromMegabytes(wire.BandwidthUsed),
-            HestiaCpQuantity.BytesFromMegabytes(wire.BandwidthQuota));
+            HestiaCpQuantity.BytesFromMegabytes(wire.BandwidthQuota),
+            HestiaCpQuantity.CountFrom(wire.WebDomainsUsed),
+            HestiaCpQuantity.CountFrom(wire.WebDomainsQuota),
+            HestiaCpQuantity.CountFrom(wire.MailAccountsUsed),
+            HestiaCpQuantity.CountFrom(wire.MailAccountsQuota),
+            HestiaCpQuantity.CountFrom(wire.DatabasesUsed),
+            HestiaCpQuantity.CountFrom(wire.DatabasesQuota));
     }
 }

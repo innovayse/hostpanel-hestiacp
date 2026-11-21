@@ -120,19 +120,75 @@ public sealed class HestiaCpApiClientTests
         Assert.Equal(new[] { false, true }, _panel.Commands.Select(command => command.ReturnCodeOnly).ToArray());
     }
 
-    /// <summary>The web domains and the packages are the member names of the JSON object the panel prints.</summary>
+    /// <summary>The web domains are the member names of the JSON object the panel prints.</summary>
     /// <returns>A task that completes when the check is done.</returns>
     [Fact]
-    public async Task ListWebDomainsAndPackagesAsync_ReadTheMemberNames()
+    public async Task ListWebDomainsAsync_ReadsTheMemberNames()
     {
         _panel.AddUser("acme", "default", "acme.example.test");
 
         var domains = await _client.ListWebDomainsAsync(_server, "acme", CancellationToken.None);
-        var packages = await _client.ListPackagesAsync(_server, CancellationToken.None);
 
         Assert.Equal(new[] { "acme.example.test" }, Got(domains));
+    }
+
+    /// <summary>
+    /// A package is read with its name from the member name and its limits converted: megabytes to bytes, counts as
+    /// numbers, and <c>unlimited</c> as no limit.
+    /// </summary>
+    /// <returns>A task that completes when the check is done.</returns>
+    [Fact]
+    public async Task ListPackagesAsync_ReadsEveryPackageWithItsLimits()
+    {
+        _panel.SetPackageLimits(
+            "premium",
+            new Dictionary<string, string>
+            {
+                ["DISK_QUOTA"] = "2048",
+                ["BANDWIDTH"] = "10240",
+                ["WEB_DOMAINS"] = "5",
+                ["MAIL_ACCOUNTS"] = "20",
+                ["DATABASES"] = "3",
+            });
+
+        var packages = Got(await _client.ListPackagesAsync(_server, CancellationToken.None));
+
         Assert.Equal(
-            new[] { "default", "premium" }, Got(packages).OrderBy(name => name, StringComparer.Ordinal).ToArray());
+            new[] { "default", "premium" }, packages.Select(package => package.Name).Order(StringComparer.Ordinal));
+        var premium = Assert.Single(packages, package => package.Name == "premium");
+        Assert.Equal(2048L * HestiaCpQuantity.BytesPerMegabyte, premium.DiskLimitBytes);
+        Assert.Equal(10240L * HestiaCpQuantity.BytesPerMegabyte, premium.BandwidthLimitBytes);
+        Assert.Equal(5, premium.DomainsLimit);
+        Assert.Equal(20, premium.MailboxesLimit);
+        Assert.Equal(3, premium.DatabasesLimit);
+        var unlimited = Assert.Single(packages, package => package.Name == "default");
+        Assert.Null(unlimited.DiskLimitBytes);
+        Assert.Null(unlimited.BandwidthLimitBytes);
+        Assert.Null(unlimited.DomainsLimit);
+        Assert.Null(unlimited.MailboxesLimit);
+        Assert.Null(unlimited.DatabasesLimit);
+    }
+
+    /// <summary>A user is read with the counts and the limits of its domains, mail accounts and databases.</summary>
+    /// <returns>A task that completes when the check is done.</returns>
+    [Fact]
+    public async Task GetUserAsync_ReadsTheCountsAndTheirLimits()
+    {
+        var user = _panel.AddUser("acme");
+        user.WebDomainsUsed = "2";
+        user.WebDomainsQuota = "10";
+        user.MailAccountsUsed = "4";
+        user.DatabasesUsed = "1";
+        user.DatabasesQuota = "5";
+
+        var acme = Got(await _client.GetUserAsync(_server, "acme", CancellationToken.None));
+
+        Assert.Equal(2, acme.DomainsUsed);
+        Assert.Equal(10, acme.DomainsLimit);
+        Assert.Equal(4, acme.MailboxesUsed);
+        Assert.Null(acme.MailboxesLimit);
+        Assert.Equal(1, acme.DatabasesUsed);
+        Assert.Equal(5, acme.DatabasesLimit);
     }
 
     /// <summary>The version is read from the panel configuration.</summary>
