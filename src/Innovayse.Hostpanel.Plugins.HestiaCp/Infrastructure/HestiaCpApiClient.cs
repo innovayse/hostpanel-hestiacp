@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json;
 using Hostpanel.Sdk.Plugins.Http;
 using Hostpanel.Sdk.Plugins.Provisioning;
+using Innovayse.Hostpanel.Plugins.HestiaCp.Application;
 using Innovayse.Hostpanel.Plugins.HestiaCp.Application.Interfaces;
 using Innovayse.Hostpanel.Plugins.HestiaCp.Domain;
 using Innovayse.Hostpanel.Plugins.HestiaCp.Domain.Enums;
@@ -356,7 +357,7 @@ internal sealed class HestiaCpApiClient : IHestiaCpApi
 
         // The fields go in the body, never the address: a password or a key in a query string would reach logs.
         using var request = new HttpRequestMessage(
-            HttpMethod.Post, HestiaCpAddress.ApiUri(server.Hostname, server.Port, server.UseSsl))
+            HttpMethod.Post, HestiaCpAddress.ApiUri(server))
         {
             Content = new FormUrlEncodedContent(fields),
         };

@@ -92,7 +92,7 @@ public sealed class HestiaCpProvisioningPlugin : IProvisioningPanelLoginPlugin
             return PanelCreateResult.Refused(invalid);
         }
 
-        var loginUrl = HestiaCpAddress.LoginUrl(server.Hostname, server.Port, server.UseSsl);
+        var loginUrl = HestiaCpAddress.LoginUrl(server);
 
         // The package is not read first: a retry must not be refused because the package left the list after the user
         // was made. The panel answers an unknown package itself.
@@ -422,7 +422,7 @@ public sealed class HestiaCpProvisioningPlugin : IProvisioningPanelLoginPlugin
             return PanelAccountListResult.Refused(HestiaCpRefusals.ForOther(users.Code));
         }
 
-        var loginUrl = HestiaCpAddress.LoginUrl(context.Server.Hostname, context.Server.Port, context.Server.UseSsl);
+        var loginUrl = HestiaCpAddress.LoginUrl(context.Server);
         var accounts = found
             .Where(user => !user.IsAdministrator)
             .OrderBy(user => user.Name, StringComparer.Ordinal)
@@ -466,7 +466,7 @@ public sealed class HestiaCpProvisioningPlugin : IProvisioningPanelLoginPlugin
                 null,
                 names.FirstOrDefault(),
                 server.IpAddress,
-                HestiaCpAddress.LoginUrl(server.Hostname, server.Port, server.UseSsl)));
+                HestiaCpAddress.LoginUrl(server)));
     }
 
     /// <summary>

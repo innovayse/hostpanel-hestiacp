@@ -6,6 +6,17 @@ All notable changes to this plugin are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.2.0]
+
+### Changed
+
+- The plugin is built on Hostpanel.Sdk 3.11.0.
+- The address of the panel is built by the SDK's `PanelServerAddress`, and `HestiaCpAddress` keeps only HestiaCP's default
+  port 8083 and the paths of the API and the login page. It takes the server connection instead of its parts, and moves from
+  the Domain to the Application layer, because the Domain must not reference the SDK. A host name that carries a path, a
+  query, credentials, a percent sign or white space is refused as a wrong server setting before any request.
+- `minHostVersion` is now 0.8.0, the first host release that ships Hostpanel.Sdk 3.11.0. The plugin calls `PanelServerAddress`, which is new in 3.11.0, and an older host does not have it, so the call would fail there with a missing type error.
+
 ## [1.1.0]
 
 ### Added
