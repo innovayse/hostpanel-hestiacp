@@ -53,6 +53,9 @@ internal sealed partial class FakeHestiaPanel : HttpMessageHandler
     /// <summary>The package names the fake has.</summary>
     private readonly HashSet<string> _packages = new(StringComparer.Ordinal) { "default", "premium" };
 
+    /// <summary>The printed limits of the packages that have any, by package name.</summary>
+    private readonly Dictionary<string, Dictionary<string, string>> _packageLimits = new(StringComparer.Ordinal);
+
     /// <summary>Initializes the fake with the administrator and two packages.</summary>
     public FakeHestiaPanel()
     {
@@ -136,6 +139,14 @@ internal sealed partial class FakeHestiaPanel : HttpMessageHandler
 
         _users[name] = user;
         return user;
+    }
+
+    /// <summary>Sets the limits the fake prints for a package, as an administrator editing it would.</summary>
+    /// <param name="name">The package name.</param>
+    /// <param name="limits">The printed members to print for it, such as <c>DISK_QUOTA</c> or <c>DATABASES</c>.</param>
+    public void SetPackageLimits(string name, IReadOnlyDictionary<string, string> limits)
+    {
+        _packageLimits[name] = limits.ToDictionary(pair => pair.Key, pair => pair.Value);
     }
 
     /// <summary>Removes a package from the fake, as an administrator deleting it would.</summary>
@@ -263,10 +274,7 @@ internal sealed partial class FakeHestiaPanel : HttpMessageHandler
             "v-list-users" => (Ok, Serialize(_users.ToDictionary(pair => pair.Key, pair => UserObject(pair.Value)))),
             "v-list-web-domains" => ListDomainsCommand(args[0]),
             "v-list-user-packages" => (
-                Ok,
-                Serialize(
-                    _packages.ToDictionary(
-                        name => name, _ => new Dictionary<string, string> { ["WEB_TEMPLATE"] = "default" }))),
+                Ok, Serialize(_packages.ToDictionary(name => name, PackageObject))),
             "v-list-sys-config" => (
                 Ok,
                 Serialize(
@@ -432,8 +440,42 @@ internal sealed partial class FakeHestiaPanel : HttpMessageHandler
             ["DISK_QUOTA"] = user.DiskQuota,
             ["U_BANDWIDTH"] = user.BandwidthUsed,
             ["BANDWIDTH"] = user.BandwidthQuota,
+            ["U_WEB_DOMAINS"] = user.WebDomainsUsed,
+            ["WEB_DOMAINS"] = user.WebDomainsQuota,
+            ["U_MAIL_ACCOUNTS"] = user.MailAccountsUsed,
+            ["MAIL_ACCOUNTS"] = user.MailAccountsQuota,
+            ["U_DATABASES"] = user.DatabasesUsed,
+            ["DATABASES"] = user.DatabasesQuota,
             ["CONTACT"] = user.Email,
         };
+    }
+
+    /// <summary>
+    /// Prints a package the way <c>v-list-user-packages</c> does: every value as text, a limit that is not set as
+    /// <c>unlimited</c>, and a member the plugin does not read.
+    /// </summary>
+    /// <param name="name">The package name.</param>
+    /// <returns>The printed members.</returns>
+    private Dictionary<string, string> PackageObject(string name)
+    {
+        var printed = new Dictionary<string, string>
+        {
+            ["WEB_TEMPLATE"] = "default",
+            ["DISK_QUOTA"] = "unlimited",
+            ["BANDWIDTH"] = "unlimited",
+            ["WEB_DOMAINS"] = "unlimited",
+            ["MAIL_ACCOUNTS"] = "unlimited",
+            ["DATABASES"] = "unlimited",
+        };
+        if (_packageLimits.TryGetValue(name, out var limits))
+        {
+            foreach (var (member, value) in limits)
+            {
+                printed[member] = value;
+            }
+        }
+
+        return printed;
     }
 
     /// <summary>Writes a value as JSON.</summary>

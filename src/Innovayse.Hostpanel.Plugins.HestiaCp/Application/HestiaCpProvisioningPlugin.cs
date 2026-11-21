@@ -22,9 +22,10 @@ namespace Innovayse.Hostpanel.Plugins.HestiaCp.Application;
 /// wanted state is already reached (the user exists, is suspended, is gone) is answered from what the panel then holds.
 /// HestiaCP has no command that issues a sign-in link, so single sign on is answered as not supported, never faked. A
 /// panel failure that says nothing about the account (busy, broken, a disabled API, a rejected key) is thrown, so the
-/// host retries, and is never turned into a refusal.
+/// host retries, and is never turned into a refusal. HestiaCP has no resellers, only users and administrators, so a
+/// reseller create is refused and never made into a user.
 /// </remarks>
-public sealed class HestiaCpProvisioningPlugin : IProvisioningPanelLoginPlugin
+public sealed class HestiaCpProvisioningPlugin : IProvisioningPanelLoginPlugin, IProvisioningPanelPackagesPlugin
 {
     /// <summary>Structured logger; it receives return codes and ids, never a password, a key or panel text.</summary>
     private readonly ILogger<HestiaCpProvisioningPlugin> _logger;
@@ -69,6 +70,17 @@ public sealed class HestiaCpProvisioningPlugin : IProvisioningPanelLoginPlugin
     public async Task<PanelCreateResult> CreateAccountAsync(PanelCreateAccountContext context, CancellationToken ct)
     {
         var server = context.Server;
+        if (context.Level == PanelAccountLevel.Reseller)
+        {
+            // The panel has no reseller role, and a plain user made in its place would give the client less than was
+            // sold.
+            _logger.LogWarning(
+                "Create refused for service {ServiceId} on server {ServerId}: HestiaCP has no reseller accounts",
+                context.Service.ServiceId,
+                server.ServerId);
+            return PanelCreateResult.Refused(PanelRefusalReason.Other);
+        }
+
         var email = context.Client.Email;
         if (string.IsNullOrWhiteSpace(email))
         {
@@ -259,7 +271,7 @@ public sealed class HestiaCpProvisioningPlugin : IProvisioningPanelLoginPlugin
         }
 
         var packages = await _api.ListPackagesAsync(context.Server, ct);
-        if (!packages.TryGet(out var names))
+        if (!packages.TryGet(out var knownPackages))
         {
             return PanelActionResult.Refused(
                 Refusal(
@@ -270,7 +282,7 @@ public sealed class HestiaCpProvisioningPlugin : IProvisioningPanelLoginPlugin
                     HestiaCpRefusals.ForOther(packages.Code)));
         }
 
-        if (!names.Contains(package, StringComparer.Ordinal))
+        if (!knownPackages.Any(candidate => string.Equals(candidate.Name, package, StringComparison.Ordinal)))
         {
             return PanelActionResult.Refused(PanelRefusalReason.PackageUnknown);
         }
@@ -410,10 +422,16 @@ public sealed class HestiaCpProvisioningPlugin : IProvisioningPanelLoginPlugin
     /// <c>v-list-users</c> prints every user in one answer and takes no offset or key to start after, so the listing is
     /// always one page and <see cref="PanelAccountListResult.NextCursor"/> is always <see langword="null"/>, whatever the
     /// cursor of the call: a cursor added here would have nothing to cut on. Administrators are not hosting accounts
-    /// and are left out.
+    /// and are left out. HestiaCP has no resellers, so a listing of the reseller level is an empty page without a
+    /// request.
     /// </remarks>
     public async Task<PanelAccountListResult> ListAccountsAsync(PanelListAccountsContext context, CancellationToken ct)
     {
+        if (context.Level == PanelAccountLevel.Reseller)
+        {
+            return PanelAccountListResult.Page([], null);
+        }
+
         var users = await _api.ListUsersAsync(context.Server, ct);
         if (!users.TryGet(out var found))
         {
@@ -467,6 +485,30 @@ public sealed class HestiaCpProvisioningPlugin : IProvisioningPanelLoginPlugin
                 names.FirstOrDefault(),
                 server.IpAddress,
                 HestiaCpAddress.LoginUrl(server)));
+    }
+
+    /// <inheritdoc/>
+    /// <remarks>
+    /// <c>v-list-user-packages</c> prints every package with its limits in one answer. A limit the panel prints as
+    /// unlimited is no limit, and the inode quota is always empty because HestiaCP has none.
+    /// </remarks>
+    public async Task<ValueResult<IReadOnlyList<PanelPackageDetails>, PanelRefusalReason>> ListPackagesAsync(
+        PanelListPackagesContext context, CancellationToken ct)
+    {
+        var packages = await _api.ListPackagesAsync(context.Server, ct);
+        if (!packages.TryGet(out var found))
+        {
+            _logger.LogWarning(
+                "Listing packages of server {ServerId} answered {ReturnCode}", context.Server.ServerId, packages.Code);
+            return ValueResult<IReadOnlyList<PanelPackageDetails>, PanelRefusalReason>.Refused(
+                HestiaCpRefusals.ForOther(packages.Code));
+        }
+
+        IReadOnlyList<PanelPackageDetails> details = found
+            .OrderBy(package => package.Name, StringComparer.Ordinal)
+            .Select(HestiaCpAccountMapper.ToPackageDetails)
+            .ToList();
+        return ValueResult<IReadOnlyList<PanelPackageDetails>, PanelRefusalReason>.Done(details);
     }
 
     /// <summary>

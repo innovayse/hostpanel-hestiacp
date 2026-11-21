@@ -109,11 +109,12 @@ public interface IHestiaCpApi
     Task<HestiaCpReply<IReadOnlyList<string>>> ListWebDomainsAsync(
         PanelServerConnection server, string userName, CancellationToken ct);
 
-    /// <summary>Reads the names of the packages the server has (<c>v-list-user-packages</c>).</summary>
+    /// <summary>Reads the packages the server has, with their limits (<c>v-list-user-packages</c>).</summary>
     /// <param name="server">The server to run the command on.</param>
     /// <param name="ct">Cancellation token.</param>
-    /// <returns>The package names, or the return code that says why there are none.</returns>
-    Task<HestiaCpReply<IReadOnlyList<string>>> ListPackagesAsync(PanelServerConnection server, CancellationToken ct);
+    /// <returns>The packages, or the return code that says why there are none.</returns>
+    Task<HestiaCpReply<IReadOnlyList<HestiaCpPackage>>> ListPackagesAsync(
+        PanelServerConnection server, CancellationToken ct);
 
     /// <summary>Reads the panel's version (<c>v-list-sys-config</c>).</summary>
     /// <param name="server">The server to run the command on.</param>

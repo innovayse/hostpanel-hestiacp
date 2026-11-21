@@ -7,10 +7,10 @@ A provisioning plugin for [Hostpanel](https://github.com/innovayse/hostpanel) th
 [HestiaCP](https://hestiacp.com) servers, published by Innovayse. It is an external plugin: a separate .NET class library
 that references only the published `Hostpanel.Sdk` package and implements its `IProvisioningPanelPlugin` contract.
 
-- Plugin id: `hestiacp`, server module `hestiacp`, type `Provisioning`, manifest version 2, capabilities `provisioningPanel`
-  and `provisioningPanelLogin`.
+- Plugin id: `hestiacp`, server module `hestiacp`, type `Provisioning`, manifest version 2, capabilities `provisioningPanel`,
+  `provisioningPanelLogin` and `provisioningPanelPackages`.
 - SDK: `Hostpanel.Sdk` **3.11.0** from nuget.org, pinned in `Directory.Packages.props`.
-- Host: Hostpanel 0.8.0 or later, the first release that ships the SDK members the plugin calls (SDK 3.11.0, for `PanelServerAddress`) and reads the `provisioningPanelLogin` capability the manifest declares.
+- Host: Hostpanel 0.8.0 or later, the first release that ships the SDK members the plugin calls (SDK 3.11.0, for `PanelServerAddress`) and reads the `provisioningPanelLogin` and `provisioningPanelPackages` capabilities the manifest declares.
 - Target: `net8.0`.
 - Owner and publisher: Innovayse. License: proprietary, all rights reserved by Innovayse (see `LICENSE`).
 
@@ -20,15 +20,16 @@ A hosting account is a HestiaCP user with one domain. The user name the host cho
 
 | Host operation | HestiaCP command | Notes |
 |---|---|---|
-| Create | `v-add-user`, `v-add-domain` | `v-add-domain` adds the web domain and, where the server runs them and the package allows it, the DNS zone and the mail domain of the same name. The domain, user name, password and the other inputs are checked first, with no request for a bad one (`DomainInvalid` and so on). The package is not read first: the panel answers an unknown package itself (`PackageUnknown`), so a retry still works after the package left the list. A user that already exists is answered `AlreadyApplied` with its domain; one that exists without a domain (an earlier attempt stopped half way) gets the domain added. The host chooses the user name and repeats it on every attempt, so an existing user with that name is taken to be the account. When the domain is refused, the user this call created is deleted again. |
+| Create | `v-add-user`, `v-add-domain` | A reseller account is refused (`Other`) before any request, because HestiaCP has only users and administrators and a plain user would give the client less than was sold. `v-add-domain` adds the web domain and, where the server runs them and the package allows it, the DNS zone and the mail domain of the same name. The domain, user name, password and the other inputs are checked first, with no request for a bad one (`DomainInvalid` and so on). The package is not read first: the panel answers an unknown package itself (`PackageUnknown`), so a retry still works after the package left the list. A user that already exists is answered `AlreadyApplied` with its domain; one that exists without a domain (an earlier attempt stopped half way) gets the domain added. The host chooses the user name and repeats it on every attempt, so an existing user with that name is taken to be the account. When the domain is refused, the user this call created is deleted again. |
 | Suspend | `v-suspend-user` | Return code 5 (already suspended) is a success. |
 | Unsuspend | `v-unsuspend-user` | Return code 6 (already active) is a success. |
 | Terminate | `v-delete-user` | A missing user is `AlreadyApplied`. A refusal over a user that still exists is a refusal. |
 | Change package | `v-list-user`, `v-list-user-packages`, `v-change-user-package` | An account already on the package writes nothing. An unknown package is refused as `PackageUnknown`. |
 | Change password | `v-change-user-password` | A password the panel rejects is refused as `PasswordRejected`. |
-| Usage | `v-list-user` | Disk and traffic used and their quotas, converted from megabytes to bytes. An unlimited quota is reported as no limit. |
+| Usage | `v-list-user` | Disk and traffic used and their quotas, converted from megabytes to bytes, and the number of web domains, mail accounts and databases with their limits. An unlimited quota is reported as no limit. HestiaCP counts no inodes, so those figures are empty. |
+| List packages | `v-list-user-packages` | Every package with its disk and traffic quota and its limits of web domains, mail accounts and databases. A limit the panel prints as unlimited is reported as no limit. |
 | Test connection | `v-list-users`, `v-list-sys-config` | Reports the version and the number of hosting accounts (administrators are not counted). |
-| List accounts | `v-list-users` | One page with every hosting account and never a cursor, because the command takes no key to start after; administrators are left out. |
+| List accounts | `v-list-users` | One page with every hosting account and never a cursor, because the command takes no key to start after; administrators are left out. HestiaCP has no reseller role, so a listing of the reseller level returns an empty page; the panel was not run to confirm it. |
 | Login details | `v-list-web-domains` | The user name, the first domain of the account, the server's address and the address of the panel's login page, with no password: HestiaCP never reveals one. An unknown user is `NotFound`. |
 | Single sign on | none | Answered `NotSupported`. HestiaCP has no API command that issues a sign-in link. |
 
@@ -77,7 +78,9 @@ server:
   mail, so what a client gets depends on the server and the package. The IP address is the user's default when none is
   given.
 - `v-list-users` and `v-list-user` print `NAME`, `PACKAGE`, `ROLE`, `SUSPENDED`, `DISK_QUOTA`, `BANDWIDTH`, `U_DISK` and
-  `U_BANDWIDTH`, and `v-list-sys-config` prints `VERSION` under `config`.
+  `U_BANDWIDTH`, with the counts `U_WEB_DOMAINS`, `WEB_DOMAINS`, `U_MAIL_ACCOUNTS`, `MAIL_ACCOUNTS`, `U_DATABASES` and
+  `DATABASES`. `v-list-user-packages` prints `DISK_QUOTA`, `BANDWIDTH`, `WEB_DOMAINS`, `MAIL_ACCOUNTS` and `DATABASES` for each
+  package, and `v-list-sys-config` prints `VERSION` under `config`.
 - `v-list-users` takes no offset or key to start after, so the account listing is one page and has no cursor.
 
 ## Still to check on a real server

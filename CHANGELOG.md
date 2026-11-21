@@ -6,6 +6,26 @@ All notable changes to this plugin are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.3.0]
+
+### Added
+
+- Package listing: the plugin implements `IProvisioningPanelPackagesPlugin` and declares the `provisioningPanelPackages`
+  capability. `v-list-user-packages` is read once and each package is reported with its disk and traffic quota and its
+  limits of web domains, mail accounts and databases. A limit HestiaCP prints as unlimited is reported as no limit, and the
+  inode quota is empty because HestiaCP has none. The change package operation checks the package against the same
+  listing.
+- More usage figures: the usage of an account now also carries the number of web domains, mail accounts and databases in
+  use and their limits, read from the same `v-list-user` answer. The inode figures stay empty.
+- Reseller refusal: a create for the reseller level is refused with the reason `Other` before any request, and a listing
+  of the reseller level is an empty page, because HestiaCP has only users and administrators. A plain user is never made
+  in place of a reseller.
+
+### Not done
+
+- Pending is not used: every HestiaCP command is answered when it has finished.
+- Single sign on stays not supported: HestiaCP has no command that issues a sign in link.
+
 ## [1.2.0]
 
 ### Changed

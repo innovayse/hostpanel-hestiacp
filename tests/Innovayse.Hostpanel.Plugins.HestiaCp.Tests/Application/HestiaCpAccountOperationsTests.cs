@@ -246,6 +246,35 @@ public sealed class HestiaCpAccountOperationsTests
     }
 
     /// <summary>
+    /// Usage also reports the web domains, mail accounts and databases in use with their limits, and no inode figure,
+    /// which HestiaCP does not count. A limit the panel prints as unlimited is no limit.
+    /// </summary>
+    /// <returns>A task that completes when the check is done.</returns>
+    [Fact]
+    public async Task GetUsage_ExistingAccount_ReportsTheCountsAndTheirLimits()
+    {
+        var user = _harness.Panel.AddUser("acme");
+        user.WebDomainsUsed = "2";
+        user.WebDomainsQuota = "10";
+        user.MailAccountsUsed = "4";
+        user.DatabasesUsed = "1";
+        user.DatabasesQuota = "5";
+
+        var result = await _harness.Plugin.GetUsageAsync(_harness.AccountOf("acme"), CancellationToken.None);
+
+        Assert.Equal(PanelOperationOutcome.Succeeded, result.Outcome);
+        var usage = result.Usage!;
+        Assert.Equal(2, usage.DomainsUsed);
+        Assert.Equal(10, usage.DomainsLimit);
+        Assert.Equal(4, usage.MailboxesUsed);
+        Assert.Null(usage.MailboxesLimit);
+        Assert.Equal(1, usage.DatabasesUsed);
+        Assert.Equal(5, usage.DatabasesLimit);
+        Assert.Null(usage.InodesUsed);
+        Assert.Null(usage.InodesLimit);
+    }
+
+    /// <summary>
     /// Single sign on is reported as not supported, whatever the account: HestiaCP has no command for it.
     /// </summary>
     /// <returns>A task that completes when the check is done.</returns>
