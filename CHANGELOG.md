@@ -35,7 +35,7 @@ All notable changes to this plugin are documented here. The format follows
   port 8083 and the paths of the API and the login page. It takes the server connection instead of its parts, and moves from
   the Domain to the Application layer, because the Domain must not reference the SDK. A host name that carries a path, a
   query, credentials, a percent sign or white space is refused as a wrong server setting before any request.
-- `minHostVersion` is now 0.8.0, the first host release that ships Hostpanel.Sdk 3.11.0. The plugin calls `PanelServerAddress`, which is new in 3.11.0, and an older host does not have it, so the call would fail there with a missing type error.
+- `minHostVersion` is now 0.9.0, the first host release that ships Hostpanel.Sdk 3.11.0 (host 0.8.0 ships 3.10.0, and a host refuses a plugin built on a newer SDK than its own). The plugin calls `PanelServerAddress`, which is new in 3.11.0, and an older host does not have it, so the call would fail there with a missing type error.
 
 ## [1.1.0]
 
