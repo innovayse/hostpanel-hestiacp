@@ -48,7 +48,7 @@ internal sealed class HestiaCpApiClient : IHestiaCpApi
     internal const int MaxResponseBytes = 16 * 1024 * 1024;
 
     /// <summary>How long one call may take, from the request to the last byte of the answer.</summary>
-    private static readonly TimeSpan CallTimeout = TimeSpan.FromSeconds(60);
+    internal static readonly TimeSpan CallTimeout = TimeSpan.FromSeconds(60);
 
     /// <summary>The host's transport, the only source of HTTP clients.</summary>
     private readonly IPanelTransport _transport;
