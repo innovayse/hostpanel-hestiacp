@@ -6,6 +6,11 @@ All notable changes to this plugin are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Tests for the call deadline: response headers that never arrive and a body that stops arriving each end the call as a
+  timeout failure when the 60 second deadline passes on an injected clock, not as a success and not as a missing object.
+
 ## [1.3.0]
 
 ### Added

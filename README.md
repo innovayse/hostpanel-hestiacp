@@ -40,6 +40,12 @@ disabled subsystem, a code nobody documents, a disabled API and a rejected or mi
 or the operator fixes the server setting; the connection test reports a rejected key as a failed authentication. The panel text is never returned, logged or put in
 an exception message, and no password or access key is ever logged.
 
+Every call has a 60 second deadline, from the request to the last byte of the answer. A panel that never sends its response
+headers, or whose answer stops arriving, ends the call as a timeout failure (`HestiaCpProtocolException`, naming the
+command and the fault `TimedOut`, never the address): the outcome is unknown, so it is thrown for the host to retry, never
+read as success or as a missing object. A caller's own cancellation is still a cancellation. The tests cover both cases on an
+injected clock, so no real time passes.
+
 ## Server setup
 
 1. In HestiaCP create an API access key for an administrator (Server settings, Configure, Security, API, Access keys). The
