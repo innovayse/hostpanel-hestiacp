@@ -1,4 +1,5 @@
 using Hostpanel.Sdk.Plugins.Provisioning;
+using Microsoft.Extensions.Configuration;
 using Innovayse.Hostpanel.Plugins.HestiaCp.Application;
 
 namespace Innovayse.Hostpanel.Plugins.HestiaCp.Tests.Support;
@@ -15,7 +16,8 @@ internal sealed class PluginHarness
     /// <summary>Initializes the harness with a fresh fake panel and a plugin that reaches it.</summary>
     public PluginHarness()
     {
-        Plugin = new HestiaCpProvisioningPlugin(new FakePanelTransport(Panel), Logger, new FixedTimeProvider(Now));
+        Plugin = new HestiaCpProvisioningProvider(
+            new ConfigurationBuilder().Build(), Logger, new FakePanelTransport(Panel), new FixedTimeProvider(Now));
     }
 
     /// <summary>Gets the fake panel.</summary>
@@ -25,7 +27,7 @@ internal sealed class PluginHarness
     public CapturingLogger Logger { get; } = new();
 
     /// <summary>Gets the plugin under test.</summary>
-    public HestiaCpProvisioningPlugin Plugin { get; }
+    public HestiaCpProvisioningProvider Plugin { get; }
 
     /// <summary>Gets the server connection the host would send, holding the fake's access key.</summary>
     public PanelServerConnection Server { get; } = Connection(FakeHestiaPanel.AccessKey);
@@ -69,13 +71,15 @@ internal sealed class PluginHarness
     /// <param name="domain">The primary domain.</param>
     /// <param name="email">The client's e-mail address, or <see langword="null"/> when the host has none.</param>
     /// <param name="password">The password the host chose.</param>
+    /// <param name="options">The product options the host sends, or <see langword="null"/> for none.</param>
     /// <returns>The context.</returns>
     public PanelCreateAccountContext CreateContext(
         string username = "acme",
         string package = "default",
         string domain = "acme.example.test",
         string? email = "owner@client.example.test",
-        string password = Password)
+        string password = Password,
+        IReadOnlyDictionary<string, string>? options = null)
     {
         return new PanelCreateAccountContext(
             Server,
@@ -84,6 +88,23 @@ internal sealed class PluginHarness
             new PanelPackage(package),
             domain,
             username,
-            password);
+            password)
+        {
+            ProductOptions = options,
+        };
+    }
+
+    /// <summary>Builds the context of a package change.</summary>
+    /// <param name="reference">The account reference.</param>
+    /// <param name="package">The package name.</param>
+    /// <param name="options">The product options the host sends, or <see langword="null"/> for none.</param>
+    /// <returns>The context.</returns>
+    public PanelChangePackageContext ChangePackageContext(
+        string reference, string package, IReadOnlyDictionary<string, string>? options = null)
+    {
+        return new PanelChangePackageContext(Server, ServiceOf(reference), new PanelPackage(package))
+        {
+            ProductOptions = options,
+        };
     }
 }

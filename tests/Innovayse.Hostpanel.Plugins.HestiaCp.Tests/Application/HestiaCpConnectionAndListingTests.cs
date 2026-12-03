@@ -152,6 +152,23 @@ public sealed class HestiaCpConnectionAndListingTests
     }
 
     /// <summary>
+    /// A panel whose API is switched off answers an error status with the code in the body; the connection test reports
+    /// it as a failed authentication, as it does a disabled API answered any other way.
+    /// </summary>
+    /// <returns>A task that completes when the check is done.</returns>
+    [Fact]
+    public async Task TestConnection_ApiDisabledWithAnErrorStatus_IsAuthenticationFailed()
+    {
+        _harness.Panel.ForcedStatus = System.Net.HttpStatusCode.BadRequest;
+        _harness.Panel.ForcedStatusBody = "11";
+
+        var result = await _harness.Plugin.TestConnectionAsync(
+            new PanelTestConnectionContext(_harness.Server), CancellationToken.None);
+
+        Assert.Equal(PanelConnectionOutcome.AuthenticationFailed, result.Outcome);
+    }
+
+    /// <summary>
     /// A failure reading the version fails the test with the code's meaning, instead of reporting a
     /// connection without a version.
     /// </summary>

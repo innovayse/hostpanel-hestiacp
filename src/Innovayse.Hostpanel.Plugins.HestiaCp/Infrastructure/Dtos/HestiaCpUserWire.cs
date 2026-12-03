@@ -59,4 +59,8 @@ internal sealed record HestiaCpUserWire
     /// <summary>Gets the number of databases allowed, or <c>unlimited</c>.</summary>
     [JsonPropertyName("DATABASES")]
     public string? DatabasesQuota { get; init; }
+
+    /// <summary>Gets the base name of the user's system shell, such as <c>nologin</c> or <c>bash</c>.</summary>
+    [JsonPropertyName("SHELL")]
+    public string? Shell { get; init; }
 }

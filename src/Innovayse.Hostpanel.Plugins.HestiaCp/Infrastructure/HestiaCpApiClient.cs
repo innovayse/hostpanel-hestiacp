@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text;
 using System.Text.Json;
+using Hostpanel.Sdk.Plugins.Enums;
 using Hostpanel.Sdk.Plugins.Http;
 using Hostpanel.Sdk.Plugins.Provisioning;
 using Innovayse.Hostpanel.Plugins.HestiaCp.Application;
@@ -47,6 +48,9 @@ internal sealed class HestiaCpApiClient : IHestiaCpApi
     /// </summary>
     internal const int MaxResponseBytes = 16 * 1024 * 1024;
 
+    /// <summary>The most bytes read of the body of an error status, which is a return code and so a few digits.</summary>
+    private const int MaxErrorBodyBytes = 64;
+
     /// <summary>How long one call may take, from the request to the last byte of the answer.</summary>
     internal static readonly TimeSpan CallTimeout = TimeSpan.FromSeconds(60);
 
@@ -89,9 +93,10 @@ internal sealed class HestiaCpApiClient : IHestiaCpApi
 
     /// <inheritdoc/>
     public Task<HestiaCpReturnCode> AddWebDomainAsync(
-        PanelServerConnection server, string userName, string domain, CancellationToken ct)
+        PanelServerConnection server, string userName, string domain, string? ipAddress, CancellationToken ct)
     {
-        return RunAsync(server, HestiaCpCommand.AddDomain, [userName, domain], ct);
+        IReadOnlyList<string> arguments = ipAddress is null ? [userName, domain] : [userName, domain, ipAddress];
+        return RunAsync(server, HestiaCpCommand.AddDomain, arguments, ct);
     }
 
     /// <inheritdoc/>
@@ -209,6 +214,50 @@ internal sealed class HestiaCpApiClient : IHestiaCpApi
         return HestiaCpReply<string>.Success(version ?? string.Empty);
     }
 
+    /// <inheritdoc/>
+    public async Task<HestiaCpReply<IReadOnlyList<HestiaCpSystemIp>>> ListSystemIpsAsync(
+        PanelServerConnection server, CancellationToken ct)
+    {
+        var reply = await QueryAsync<Dictionary<string, HestiaCpSystemIpWire?>>(
+            server, HestiaCpCommand.ListSysIps, [HestiaCpCommandNames.JsonFormat], ct);
+        if (!reply.TryGet(out var entries))
+        {
+            return HestiaCpReply<IReadOnlyList<HestiaCpSystemIp>>.Failure(reply.Code);
+        }
+
+        IReadOnlyList<HestiaCpSystemIp> addresses = entries
+            .Select(entry => entry.Value is null
+                ? throw new HestiaCpProtocolException("The address listing held an empty address.")
+                : HestiaCpSystemIpMapper.ToSystemIp(entry.Key, entry.Value))
+            .ToList();
+        return HestiaCpReply<IReadOnlyList<HestiaCpSystemIp>>.Success(addresses);
+    }
+
+    /// <inheritdoc/>
+    public async Task<HestiaCpReply<IReadOnlyList<string>>> ListShellsAsync(
+        PanelServerConnection server, CancellationToken ct)
+    {
+        var reply = await QueryAsync<List<string>>(
+            server, HestiaCpCommand.ListSysShells, [HestiaCpCommandNames.JsonFormat], ct);
+        return reply.TryGet(out var shells)
+            ? HestiaCpReply<IReadOnlyList<string>>.Success(shells)
+            : HestiaCpReply<IReadOnlyList<string>>.Failure(reply.Code);
+    }
+
+    /// <inheritdoc/>
+    public Task<HestiaCpReturnCode> ChangeUserShellAsync(
+        PanelServerConnection server, string userName, string shell, CancellationToken ct)
+    {
+        return RunAsync(server, HestiaCpCommand.ChangeUserShell, [userName, shell], ct);
+    }
+
+    /// <inheritdoc/>
+    public Task<HestiaCpReturnCode> ScheduleLetsEncryptAsync(
+        PanelServerConnection server, string userName, string domain, CancellationToken ct)
+    {
+        return RunAsync(server, HestiaCpCommand.ScheduleLetsEncryptDomain, [userName, domain], ct);
+    }
+
     /// <summary>
     /// Keeps the names of an object whose members are the things listed, as <c>v-list-web-domains</c> prints domains.
     /// </summary>
@@ -302,6 +351,45 @@ internal sealed class HestiaCpApiClient : IHestiaCpApi
             : new HestiaCpProtocolException(message);
     }
 
+    /// <summary>
+    /// Raises the failure an HTTP error status stands for. The panel answers its own refusals of a request (a key that
+    /// may not run the command, a disabled API) with an error status and, when the return code was asked for, that code
+    /// as the body; a body that is not a number is not the panel's API at all.
+    /// </summary>
+    /// <param name="response">The error response.</param>
+    /// <param name="command">The command that was sent.</param>
+    /// <param name="returnCodeOnly">Whether the return code was asked for.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>A task that never completes normally.</returns>
+    /// <exception cref="HestiaCpAccessRejectedException">The body says the API is disabled on the panel.</exception>
+    /// <exception cref="HestiaCpProtocolException">Any other error status.</exception>
+    private async Task ThrowForErrorStatusAsync(
+        HttpResponseMessage response, HestiaCpCommand command, bool returnCodeOnly, CancellationToken ct)
+    {
+        var message = $"{HestiaCpCommandNames.For(command)} was answered with HTTP {(int)response.StatusCode}.";
+        if (returnCodeOnly)
+        {
+            // The panel answers "the API is disabled" with its error status and the code 11 (or 21 for a key of an
+            // ordinary user while the API is limited to administrators), unlike a command that ran and failed with 11,
+            // which is answered HTTP 200.
+            try
+            {
+                var body = await _http.ReadBoundedAsync(response, MaxErrorBodyBytes, CallTimeout, ct);
+                var reading = HestiaCpReturnCodes.TryParse(Encoding.UTF8.GetString(body));
+                if (reading is { Code: HestiaCpReturnCode.Disabled or HestiaCpReturnCode.ApiDisabled })
+                {
+                    throw new HestiaCpAccessRejectedException(message + " The API is disabled on the panel.");
+                }
+            }
+            catch (PluginHttpException fault) when (fault.Fault == PluginHttpFault.TooLarge)
+            {
+                // A body longer than a return code is a web server's error page, not an answer of the panel's API.
+            }
+        }
+
+        throw new HestiaCpProtocolException(message);
+    }
+
     /// <summary>Reads a body as JSON of a given shape.</summary>
     /// <typeparam name="T">The shape of the JSON.</typeparam>
     /// <param name="body">The answer body.</param>
@@ -389,8 +477,7 @@ internal sealed class HestiaCpApiClient : IHestiaCpApi
                 or HttpStatusCode.UnprocessableEntity;
             if (!response.IsSuccessStatusCode && !failedList)
             {
-                throw new HestiaCpProtocolException(
-                    $"{HestiaCpCommandNames.For(command)} was answered with HTTP {(int)response.StatusCode}.");
+                await ThrowForErrorStatusAsync(response, command, returnCodeOnly, ct);
             }
 
             var body = await _http.ReadBoundedAsync(response, MaxResponseBytes, CallTimeout, ct);

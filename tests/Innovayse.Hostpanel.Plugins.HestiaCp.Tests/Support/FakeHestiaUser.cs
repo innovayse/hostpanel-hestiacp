@@ -48,6 +48,9 @@ internal sealed class FakeHestiaUser
     /// <summary>Gets or sets the printed number of databases allowed, or <c>unlimited</c>.</summary>
     public string DatabasesQuota { get; set; } = "unlimited";
 
+    /// <summary>Gets or sets the base name of the user's system shell.</summary>
+    public string Shell { get; set; } = "nologin";
+
     /// <summary>Gets the web domains of the user.</summary>
     public List<string> Domains { get; } = [];
 }

@@ -23,6 +23,7 @@ namespace Innovayse.Hostpanel.Plugins.HestiaCp.Domain;
 /// <param name="DatabasesLimit">
 /// The number of databases allowed, or <see langword="null"/> when unlimited or not reported.
 /// </param>
+/// <param name="Shell">The base name of the user's system shell, or <see langword="null"/> when the panel does not say.</param>
 public sealed record HestiaCpUser(
     string Name,
     string? Package,
@@ -37,4 +38,5 @@ public sealed record HestiaCpUser(
     int? MailboxesUsed,
     int? MailboxesLimit,
     int? DatabasesUsed,
-    int? DatabasesLimit);
+    int? DatabasesLimit,
+    string? Shell = null);

@@ -6,8 +6,20 @@ All notable changes to this plugin are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.4.0]
+
+### Changed
+
+- Built on Hostpanel.Sdk 3.19.0; `minHostVersion` is 0.12.0 and `plugin.json` names `sdkPackageVersion`.
+- The entry class is now `HestiaCpProvisioningProvider` on `ProvisioningProviderBase` (was `HestiaCpProvisioningPlugin`); the manifest `entryPoint` follows.
+- A panel whose API is switched off (HTTP error status with the code 11 or 21 in the body) is raised as a rejected server setting, so the connection test reports a failed authentication instead of an unreachable panel.
+- Documented and verified against the HestiaCP source: `v-add-domain` adds the web, DNS and mail domain, the argument orders, return codes and listing members; the README section was rewritten.
+
 ### Added
 
+- Product options: `ipAddress` (checked with `v-list-sys-ips`, refused as `AddressInvalid` or `AddressTaken`), `shell` (checked with `v-list-sys-shells`, set with `v-change-user-shell` on create and package change) and `letsEncrypt`.
+- A Let's Encrypt certificate is queued with `v-schedule-letsencrypt-domain` after the domain is added; failure to queue it does not fail the create.
+- Create rolls the new user back when the shell is refused, as it does for a domain.
 - Tests for the call deadline: response headers that never arrive and a body that stops arriving each end the call as a
   timeout failure when the 60 second deadline passes on an injected clock, not as a success and not as a missing object.
 

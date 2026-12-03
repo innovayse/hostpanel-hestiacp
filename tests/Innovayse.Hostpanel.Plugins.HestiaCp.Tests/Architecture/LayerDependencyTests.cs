@@ -20,7 +20,7 @@ public sealed class LayerDependencyTests
         | BindingFlags.DeclaredOnly;
 
     /// <summary>The plugin assembly.</summary>
-    private static readonly Assembly PluginAssembly = typeof(HestiaCpProvisioningPlugin).Assembly;
+    private static readonly Assembly PluginAssembly = typeof(HestiaCpProvisioningProvider).Assembly;
 
     /// <summary>Domain rules and value types never reach the other layers.</summary>
     [Fact]
@@ -51,7 +51,7 @@ public sealed class LayerDependencyTests
     [Fact]
     public void Application_DoesNotReferenceInfrastructure_ExceptTheEntryPoint()
     {
-        var types = TypesIn("Application").Where(t => Outermost(t) != typeof(HestiaCpProvisioningPlugin));
+        var types = TypesIn("Application").Where(t => Outermost(t) != typeof(HestiaCpProvisioningProvider));
 
         var offences = Offences(types, Root + ".Infrastructure");
 
@@ -62,7 +62,7 @@ public sealed class LayerDependencyTests
     [Fact]
     public void Infrastructure_DoesNotReferenceTheEntryPoint()
     {
-        var offences = Offences(TypesIn("Infrastructure"), typeof(HestiaCpProvisioningPlugin).FullName!);
+        var offences = Offences(TypesIn("Infrastructure"), typeof(HestiaCpProvisioningProvider).FullName!);
 
         Assert.Empty(offences);
     }

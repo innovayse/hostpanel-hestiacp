@@ -1,6 +1,7 @@
 using System.Net;
 using Hostpanel.Sdk.Plugins.Enums;
 using Hostpanel.Sdk.Plugins.Provisioning;
+using Microsoft.Extensions.Configuration;
 using Innovayse.Hostpanel.Plugins.HestiaCp.Application;
 using Innovayse.Hostpanel.Plugins.HestiaCp.Domain.Exceptions;
 using Innovayse.Hostpanel.Plugins.HestiaCp.Infrastructure.Exceptions;
@@ -266,10 +267,14 @@ public sealed class HestiaCpFailureTests
         var transport = new FakePanelTransport(_harness.Panel);
 
         Assert.Throws<ArgumentNullException>(
-            () => new HestiaCpProvisioningPlugin(null!, _harness.Logger, TimeProvider.System));
+            () => new HestiaCpProvisioningProvider(
+                new ConfigurationBuilder().Build(), _harness.Logger, null!, TimeProvider.System));
         Assert.Throws<ArgumentNullException>(
-            () => new HestiaCpProvisioningPlugin(transport, null!, TimeProvider.System));
-        Assert.Throws<ArgumentNullException>(() => new HestiaCpProvisioningPlugin(transport, _harness.Logger, null!));
+            () => new HestiaCpProvisioningProvider(
+                new ConfigurationBuilder().Build(), null!, transport, TimeProvider.System));
+        Assert.Throws<ArgumentNullException>(
+            () => new HestiaCpProvisioningProvider(
+                new ConfigurationBuilder().Build(), _harness.Logger, transport, null!));
     }
 
     /// <summary>Lists the operations as theory data.</summary>

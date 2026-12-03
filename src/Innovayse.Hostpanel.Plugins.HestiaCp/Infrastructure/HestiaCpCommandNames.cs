@@ -28,6 +28,10 @@ internal static class HestiaCpCommandNames
             HestiaCpCommand.ListWebDomains => "v-list-web-domains",
             HestiaCpCommand.ListUserPackages => "v-list-user-packages",
             HestiaCpCommand.ListSysConfig => "v-list-sys-config",
+            HestiaCpCommand.ListSysIps => "v-list-sys-ips",
+            HestiaCpCommand.ListSysShells => "v-list-sys-shells",
+            HestiaCpCommand.ChangeUserShell => "v-change-user-shell",
+            HestiaCpCommand.ScheduleLetsEncryptDomain => "v-schedule-letsencrypt-domain",
             _ => throw new ArgumentOutOfRangeException(
                 nameof(command), command, "Not a HestiaCP command of this plugin."),
         };

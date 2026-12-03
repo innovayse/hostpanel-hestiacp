@@ -32,6 +32,7 @@ internal static class HestiaCpUserMapper
             HestiaCpQuantity.CountFrom(wire.MailAccountsUsed),
             HestiaCpQuantity.CountFrom(wire.MailAccountsQuota),
             HestiaCpQuantity.CountFrom(wire.DatabasesUsed),
-            HestiaCpQuantity.CountFrom(wire.DatabasesQuota));
+            HestiaCpQuantity.CountFrom(wire.DatabasesQuota),
+            string.IsNullOrWhiteSpace(wire.Shell) ? null : wire.Shell);
     }
 }
