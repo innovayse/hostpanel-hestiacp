@@ -47,6 +47,9 @@ internal sealed partial class FakeHestiaPanel : HttpMessageHandler
     /// <summary>The shortest password the fake accepts.</summary>
     private const int MinimumPasswordLength = 8;
 
+    /// <summary>The return code of a command the key may not run, or of an address a user may not host on.</summary>
+    private const int Forbidden = 10;
+
     /// <summary>The users of the fake, by name.</summary>
     private readonly Dictionary<string, FakeHestiaUser> _users = new(StringComparer.Ordinal);
 
@@ -56,7 +59,16 @@ internal sealed partial class FakeHestiaPanel : HttpMessageHandler
     /// <summary>The printed limits of the packages that have any, by package name.</summary>
     private readonly Dictionary<string, Dictionary<string, string>> _packageLimits = new(StringComparer.Ordinal);
 
-    /// <summary>Initializes the fake with the administrator and two packages.</summary>
+    /// <summary>The system shells the fake lists, by base name.</summary>
+    private readonly HashSet<string> _shells = new(StringComparer.Ordinal) { "bash", "nologin", "sh" };
+
+    /// <summary>The server addresses of the fake, by address.</summary>
+    private readonly Dictionary<string, FakeHestiaIp> _ips = new(StringComparer.Ordinal)
+    {
+        ["192.0.2.10"] = new FakeHestiaIp { Owner = AdministratorName },
+    };
+
+    /// <summary>Initializes the fake with the administrator, two packages, one shared address and three shells.</summary>
     public FakeHestiaPanel()
     {
         _users[AdministratorName] = new FakeHestiaUser
@@ -69,6 +81,18 @@ internal sealed partial class FakeHestiaPanel : HttpMessageHandler
 
     /// <summary>Gets every command received, in order.</summary>
     public List<RecordedCommand> Commands { get; } = [];
+
+    /// <summary>Gets the domains queued for a Let's Encrypt certificate, as <c>user/domain</c>, in order.</summary>
+    public List<string> ScheduledCertificates { get; } = [];
+
+    /// <summary>Gets the server address each web domain was added on, by domain; empty for the user's default.</summary>
+    public Dictionary<string, string> DomainAddresses { get; } = new(StringComparer.Ordinal);
+
+    /// <summary>
+    /// Gets or sets the body of the answer to every request when <see cref="ForcedStatus"/> is set; the default is a
+    /// text no return code is made of.
+    /// </summary>
+    public string ForcedStatusBody { get; set; } = "unavailable";
 
     /// <summary>
     /// Gets or sets the HTTP status a failed list command is answered with; the default is 400, as the panel answers.
@@ -139,6 +163,16 @@ internal sealed partial class FakeHestiaPanel : HttpMessageHandler
 
         _users[name] = user;
         return user;
+    }
+
+    /// <summary>Adds a server address to the fake.</summary>
+    /// <param name="address">The address.</param>
+    /// <param name="owner">The user that owns it.</param>
+    /// <param name="dedicated">Whether it is dedicated to its owner.</param>
+    /// <param name="nat">The public address it is translated to, or <see langword="null"/> for none.</param>
+    public void AddIp(string address, string owner = AdministratorName, bool dedicated = false, string? nat = null)
+    {
+        _ips[address] = new FakeHestiaIp { Owner = owner, Dedicated = dedicated, Nat = nat ?? string.Empty };
     }
 
     /// <summary>Sets the limits the fake prints for a package, as an administrator editing it would.</summary>
@@ -215,7 +249,7 @@ internal sealed partial class FakeHestiaPanel : HttpMessageHandler
 
         if (ForcedStatus is { } status)
         {
-            return Reply(status, "unavailable");
+            return Reply(status, ForcedStatusBody);
         }
 
         if (form["hash"] != AccessKey)
@@ -275,6 +309,11 @@ internal sealed partial class FakeHestiaPanel : HttpMessageHandler
             "v-list-web-domains" => ListDomainsCommand(args[0]),
             "v-list-user-packages" => (
                 Ok, Serialize(_packages.ToDictionary(name => name, PackageObject))),
+            "v-list-sys-ips" => (
+                Ok, Serialize(_ips.ToDictionary(pair => pair.Key, pair => IpObject(pair.Value)))),
+            "v-list-sys-shells" => (Ok, Serialize(_shells.Order(StringComparer.Ordinal).ToList())),
+            "v-change-user-shell" => (ChangeShellCommand(args[0], args[1]), null),
+            "v-schedule-letsencrypt-domain" => (ScheduleCertificateCommand(args[0], args[1]), null),
             "v-list-sys-config" => (
                 Ok,
                 Serialize(
@@ -329,7 +368,57 @@ internal sealed partial class FakeHestiaPanel : HttpMessageHandler
             return Exists;
         }
 
+        if (args.Count > 2)
+        {
+            if (!_ips.TryGetValue(args[2], out var ip) && _ips.Values.All(other => other.Nat != args[2]))
+            {
+                return NotExist;
+            }
+
+            if (ip is { Dedicated: true } && ip.Owner != args[0])
+            {
+                return Forbidden;
+            }
+
+            DomainAddresses[args[1]] = args[2];
+        }
+
         user.Domains.Add(args[1]);
+        return Ok;
+    }
+
+    /// <summary>Runs <c>v-change-user-shell</c>.</summary>
+    /// <param name="name">The user name.</param>
+    /// <param name="shell">The base name of the shell.</param>
+    /// <returns>The return code.</returns>
+    private int ChangeShellCommand(string name, string shell)
+    {
+        if (!_users.TryGetValue(name, out var user))
+        {
+            return NotExist;
+        }
+
+        if (!_shells.Contains(shell))
+        {
+            return InvalidObject;
+        }
+
+        user.Shell = shell;
+        return Ok;
+    }
+
+    /// <summary>Runs <c>v-schedule-letsencrypt-domain</c>.</summary>
+    /// <param name="name">The user name.</param>
+    /// <param name="domain">The web domain.</param>
+    /// <returns>The return code.</returns>
+    private int ScheduleCertificateCommand(string name, string domain)
+    {
+        if (!_users.TryGetValue(name, out var user) || !user.Domains.Contains(domain))
+        {
+            return NotExist;
+        }
+
+        ScheduledCertificates.Add(name + "/" + domain);
         return Ok;
     }
 
@@ -447,6 +536,21 @@ internal sealed partial class FakeHestiaPanel : HttpMessageHandler
             ["U_DATABASES"] = user.DatabasesUsed,
             ["DATABASES"] = user.DatabasesQuota,
             ["CONTACT"] = user.Email,
+            ["SHELL"] = user.Shell,
+        };
+    }
+
+    /// <summary>Prints a server address the way <c>v-list-sys-ips</c> does: every value as text.</summary>
+    /// <param name="ip">The address.</param>
+    /// <returns>The printed members the plugin reads.</returns>
+    private static Dictionary<string, string> IpObject(FakeHestiaIp ip)
+    {
+        return new Dictionary<string, string>
+        {
+            ["OWNER"] = ip.Owner,
+            ["STATUS"] = ip.Dedicated ? "dedicated" : "shared",
+            ["NAT"] = ip.Nat,
+            ["INTERFACE"] = "eth0",
         };
     }
 

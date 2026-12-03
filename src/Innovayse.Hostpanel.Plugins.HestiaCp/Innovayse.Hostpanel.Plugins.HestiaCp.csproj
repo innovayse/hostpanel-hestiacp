@@ -2,8 +2,8 @@
   <PropertyGroup>
     <AssemblyName>Innovayse.Hostpanel.Plugins.HestiaCp</AssemblyName>
     <RootNamespace>Innovayse.Hostpanel.Plugins.HestiaCp</RootNamespace>
-    <Version>1.3.0</Version>
-    <Description>HestiaCP provisioning plugin for Hostpanel: create, suspend, unsuspend and terminate hosting accounts, change package and password, usage, connection test and account listing.</Description>
+    <Version>1.4.0</Version>
+    <Description>HestiaCP provisioning plugin for Hostpanel: create hosting accounts with their domains, suspend, unsuspend and terminate them, change package and password, usage, connection test, account listing, login details and package listing.</Description>
   </PropertyGroup>
 
   <ItemGroup>

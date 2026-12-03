@@ -6,7 +6,7 @@ namespace Innovayse.Hostpanel.Plugins.HestiaCp.Tests.Support;
 /// <summary>
 /// A logger that keeps every formatted line and exception, so a test can prove what the plugin does not log.
 /// </summary>
-internal sealed class CapturingLogger : ILogger<HestiaCpProvisioningPlugin>
+internal sealed class CapturingLogger : ILogger<HestiaCpProvisioningProvider>
 {
     /// <summary>Gets every log line, formatted, with the text of its exception appended.</summary>
     public List<string> Lines { get; } = [];

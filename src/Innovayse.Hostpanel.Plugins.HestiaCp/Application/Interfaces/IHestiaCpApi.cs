@@ -41,10 +41,11 @@ public interface IHestiaCpApi
     /// <param name="server">The server to run the command on.</param>
     /// <param name="userName">The owner of the domain.</param>
     /// <param name="domain">The domain name.</param>
+    /// <param name="ipAddress">The server address to host the domain on, or <see langword="null"/> for the user's default.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>The return code.</returns>
     Task<HestiaCpReturnCode> AddWebDomainAsync(
-        PanelServerConnection server, string userName, string domain, CancellationToken ct);
+        PanelServerConnection server, string userName, string domain, string? ipAddress, CancellationToken ct);
 
     /// <summary>Suspends a user (<c>v-suspend-user</c>).</summary>
     /// <param name="server">The server to run the command on.</param>
@@ -123,4 +124,39 @@ public interface IHestiaCpApi
     /// The version, an empty string when the panel does not say, or the return code that says why there is none.
     /// </returns>
     Task<HestiaCpReply<string>> GetVersionAsync(PanelServerConnection server, CancellationToken ct);
+
+    /// <summary>Reads the IP addresses of the server (<c>v-list-sys-ips</c>).</summary>
+    /// <param name="server">The server to run the command on.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>The addresses, or the return code that says why there are none.</returns>
+    Task<HestiaCpReply<IReadOnlyList<HestiaCpSystemIp>>> ListSystemIpsAsync(
+        PanelServerConnection server, CancellationToken ct);
+
+    /// <summary>Reads the base names of the system shells a user may have (<c>v-list-sys-shells</c>).</summary>
+    /// <param name="server">The server to run the command on.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>The shell names, or the return code that says why there are none.</returns>
+    Task<HestiaCpReply<IReadOnlyList<string>>> ListShellsAsync(PanelServerConnection server, CancellationToken ct);
+
+    /// <summary>Sets the system shell of a user (<c>v-change-user-shell</c>); the same shell again is not an error.</summary>
+    /// <param name="server">The server to run the command on.</param>
+    /// <param name="userName">The user whose shell changes.</param>
+    /// <param name="shell">The base name of the shell, one <see cref="ListShellsAsync"/> returned.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>The return code.</returns>
+    Task<HestiaCpReturnCode> ChangeUserShellAsync(
+        PanelServerConnection server, string userName, string shell, CancellationToken ct);
+
+    /// <summary>
+    /// Queues a Let's Encrypt certificate for a web domain (<c>v-schedule-letsencrypt-domain</c>). The panel validates
+    /// and issues it later from its own queue, once the domain's DNS points at the server, so the call says nothing
+    /// about whether a certificate will be issued.
+    /// </summary>
+    /// <param name="server">The server to run the command on.</param>
+    /// <param name="userName">The owner of the domain.</param>
+    /// <param name="domain">The web domain.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>The return code.</returns>
+    Task<HestiaCpReturnCode> ScheduleLetsEncryptAsync(
+        PanelServerConnection server, string userName, string domain, CancellationToken ct);
 }

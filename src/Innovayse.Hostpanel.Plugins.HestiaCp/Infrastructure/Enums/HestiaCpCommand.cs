@@ -40,4 +40,16 @@ internal enum HestiaCpCommand
 
     /// <summary>Reads the panel configuration, which carries the version.</summary>
     ListSysConfig = 12,
+
+    /// <summary>Lists the IP addresses of the server.</summary>
+    ListSysIps = 13,
+
+    /// <summary>Lists the system shells a user may have.</summary>
+    ListSysShells = 14,
+
+    /// <summary>Sets the system shell of a user.</summary>
+    ChangeUserShell = 15,
+
+    /// <summary>Queues a Let's Encrypt certificate for a web domain.</summary>
+    ScheduleLetsEncryptDomain = 16,
 }

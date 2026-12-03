@@ -9,8 +9,9 @@ that references only the published `Hostpanel.Sdk` package and implements its `I
 
 - Plugin id: `hestiacp`, server module `hestiacp`, type `Provisioning`, manifest version 2, capabilities `provisioningPanel`,
   `provisioningPanelLogin` and `provisioningPanelPackages`.
-- SDK: `Hostpanel.Sdk` **3.11.0** from nuget.org, pinned in `Directory.Packages.props`.
-- Host: Hostpanel 0.9.0 or later, the first release that ships the SDK members the plugin calls (SDK 3.11.0, for `PanelServerAddress`) and reads the `provisioningPanelLogin` and `provisioningPanelPackages` capabilities the manifest declares.
+- SDK: `Hostpanel.Sdk` **3.19.0** from nuget.org, pinned in `Directory.Packages.props`.
+- Host: Hostpanel 0.12.0 or later, the first release that ships SDK 3.19.0 and so fills the product options (`PanelCreateAccountContext.ProductOptions`) the plugin reads. The manifest names the SDK in `sdkPackageVersion`.
+- Entry class: `HestiaCpProvisioningProvider`, built on the SDK's `ProvisioningProviderBase` like the other provisioning plugins.
 - Target: `net8.0`.
 - Owner and publisher: Innovayse. License: proprietary, all rights reserved by Innovayse (see `LICENSE`).
 
@@ -20,11 +21,11 @@ A hosting account is a HestiaCP user with one domain. The user name the host cho
 
 | Host operation | HestiaCP command | Notes |
 |---|---|---|
-| Create | `v-add-user`, `v-add-domain` | A reseller account is refused (`Other`) before any request, because HestiaCP has only users and administrators and a plain user would give the client less than was sold. `v-add-domain` adds the web domain and, where the server runs them and the package allows it, the DNS zone and the mail domain of the same name. The domain, user name, password and the other inputs are checked first, with no request for a bad one (`DomainInvalid` and so on). The package is not read first: the panel answers an unknown package itself (`PackageUnknown`), so a retry still works after the package left the list. A user that already exists is answered `AlreadyApplied` with its domain; one that exists without a domain (an earlier attempt stopped half way) gets the domain added. The host chooses the user name and repeats it on every attempt, so an existing user with that name is taken to be the account. When the domain is refused, the user this call created is deleted again. |
+| Create | `v-list-sys-ips` and `v-list-sys-shells` (only when the product names an address or a shell), `v-add-user`, `v-add-domain`, `v-change-user-shell` (only with a shell), `v-schedule-letsencrypt-domain` | A reseller account is refused (`Other`) before any request, because HestiaCP has only users and administrators and a plain user would give the client less than was sold. `v-add-domain` adds three things under the one name, each only when the server runs that service and the package has room for it: the web domain (`v-add-web-domain`), the DNS zone (`v-add-dns-domain`) and the mail domain (`v-add-mail-domain`); it fails only when it could add none. The plugin therefore sends no separate DNS or mail command. The domain is then queued for a Let's Encrypt certificate with `v-schedule-letsencrypt-domain` (the panel issues it later from its own queue, so a domain whose DNS does not point at the server yet does not burn the certificate authority's failed validation limit); a certificate that cannot be queued is logged and does not fail the create. The domain, user name, password and the other inputs are checked first, with no request for a bad one (`DomainInvalid` and so on). The package is not read first: the panel answers an unknown package itself (`PackageUnknown`), so a retry still works after the package left the list. A user that already exists is answered `AlreadyApplied` with its domain; one that exists without a domain (an earlier attempt stopped half way) gets the domain added. The host chooses the user name and repeats it on every attempt, so an existing user with that name is taken to be the account. When the domain (or the shell) is refused, the user this call created is deleted again; if that deletion cannot be confirmed the call throws and the retry completes the existing user. |
 | Suspend | `v-suspend-user` | Return code 5 (already suspended) is a success. |
 | Unsuspend | `v-unsuspend-user` | Return code 6 (already active) is a success. |
 | Terminate | `v-delete-user` | A missing user is `AlreadyApplied`. A refusal over a user that still exists is a refusal. |
-| Change package | `v-list-user`, `v-list-user-packages`, `v-change-user-package` | An account already on the package writes nothing. An unknown package is refused as `PackageUnknown`. |
+| Change package | `v-list-user`, `v-list-user-packages`, `v-change-user-package`, `v-change-user-shell` | An account already on the package (and the product's shell) writes nothing. An unknown package is refused as `PackageUnknown`. |
 | Change password | `v-change-user-password` | A password the panel rejects is refused as `PasswordRejected`. |
 | Usage | `v-list-user` | Disk and traffic used and their quotas, converted from megabytes to bytes, and the number of web domains, mail accounts and databases with their limits. An unlimited quota is reported as no limit. HestiaCP counts no inodes, so those figures are empty. |
 | List packages | `v-list-user-packages` | Every package with its disk and traffic quota and its limits of web domains, mail accounts and databases. A limit the panel prints as unlimited is reported as no limit. |
@@ -46,19 +47,36 @@ command and the fault `TimedOut`, never the address): the outcome is unknown, so
 read as success or as a missing object. A caller's own cancellation is still a cancellation. The tests cover both cases on an
 injected clock, so no real time passes.
 
+## Product options
+
+The host sends the choices stored with a product in `ProductOptions`. Keys the plugin does not know are ignored; a malformed value is refused (never repaired) before any write.
+
+| Key | Meaning | Default |
+|---|---|---|
+| `ipAddress` | IPv4 address of the server the first domain is hosted on. It must be listed by `v-list-sys-ips` (by address or NAT address) and not be a dedicated address of another user: otherwise the create is refused as `AddressInvalid` or `AddressTaken`. | the user's default address |
+| `shell` | Base name of the system shell (`bash`, `nologin`, ...), checked against `v-list-sys-shells`. It is set on create and on a package change when it differs from the user's shell (`SHELL` of `v-list-user`). | the package's shell |
+| `letsEncrypt` | `yes` or `no`: queue a Let's Encrypt certificate for the first domain. | `yes` |
+
+## Not offered, and why
+
+- Status page (`IPluginStatus`): it is asked without a server, and a panel can only be reached with one. The connection test of each server shows the state.
+- Extra web domains, mail accounts and databases, backups (`v-backup-user`, `v-list-user-backups`, `v-restore-user`), contact update and quick install apps need a way for a provisioning plugin to offer extra account actions, which the SDK does not have yet (an app plugin has routes, a provisioning plugin has none). The package limits already say how many domains, mailboxes and databases an account may hold.
+
 ## Server setup
 
 1. In HestiaCP create an API access key for an administrator (Server settings, Configure, Security, API, Access keys). The
    key must be allowed these commands: `v-add-user`, `v-add-domain`, `v-suspend-user`, `v-unsuspend-user`,
    `v-delete-user`, `v-change-user-package`, `v-change-user-password`, `v-list-user`, `v-list-users`,
-   `v-list-web-domains`, `v-list-user-packages` and `v-list-sys-config`. A key of an ordinary user cannot create users.
+   `v-list-web-domains`, `v-list-user-packages`, `v-list-sys-config`, `v-list-sys-ips`, `v-list-sys-shells`, `v-change-user-shell` and `v-schedule-letsencrypt-domain`. A key of an ordinary user cannot create users.
 2. Allow the Hostpanel server's address in the panel's API allowed IP list, and make sure the API is enabled.
 3. In Hostpanel add a server with the module `hestiacp`, the panel host name, the API port (empty means 8083) and the access
    key, in the form `ACCESS_KEY_ID:SECRET_KEY` (the key id is 20 characters and the secret 40, as HestiaCP issues them), as
-   the access hash. A value of another shape is refused without a request, and the connection test reports it as a failed
-   authentication.
+   the access hash. A value of another shape is refused without a request (`HestiaCpAccessKey` in Domain, raised as the typed
+   `HestiaCpAccessRejectedException`), and the connection test reports it as a failed authentication.
 
 ## What was checked against the panel's source
+
+Checked against the HestiaCP source (main branch, `bin/`, `func/`, `web/api/index.php`, `web/inc/helpers.php`); it was not run on a live server.
 
 The plugin is tested against a fake panel. These points were read from the HestiaCP source (the `web/api/index.php`,
 `web/inc/helpers.php`, `func/main.sh` and `bin/v-*` files of github.com/hestiacp/hestiacp, main branch) and not run on a
@@ -69,25 +87,32 @@ server:
   therefore asks a failed list command again with `returncode=yes` to learn the code, and reads HTTP 400 and 422 on a list
   command as such a failure; an older panel that answers HTTP 200 with the text takes the same path. Any other error
   status is not the API and is raised.
-- Return codes 1 to 20 are the shell codes. 21 is `E_API_DISABLED` in the web code (the shell uses 21 for a failed backup,
+- Return codes 1 to 20 are the shell codes (`main.sh`). 21 is `E_API_DISABLED` in the web code (the shell uses 21 for a failed backup,
   which the plugin never runs). The panel defines no code 22, so there is none in the plugin: a 22 would be an unrecognised
-  code and be raised. A wrong key, a refused address, a disabled API and a key that may not run the command are answered
-  HTTP 401, which the plugin raises as a rejected key.
+  code and be raised. A wrong key, a refused address and a key that may not run the command are answered HTTP 401, which the
+  plugin raises as a rejected key. A panel whose API is switched off answers HTTP 400 with the body `11` (HTTP 401 with `21`
+  for an ordinary user's key); with the return code asked for, the plugin reads that body and raises it as a rejected setting
+  too. The same `11` with HTTP 200 is a command's own "subsystem disabled" and is raised as a failure.
 - A key is read as an access key only when the `hash` holds exactly one colon and its parts are 20 and 40 characters long.
   Any other value is read as the older single hash, which cannot contain a colon, so the panel answers that the
   authentication failed. The plugin checks this shape (`HestiaCpAccessKey`) and raises a rejected key without a request.
-- `v-add-user` takes `USER PASSWORD EMAIL [PACKAGE] [NAME] [LASTNAME]`, and it tests that the user exists (code 4) before
-  it tests the package, so the retry of a create relies on something the source guarantees. The package defaults to
-  `default`.
-- `v-add-domain USER DOMAIN [IP] [RESTART]` adds the web domain, and the DNS zone and the mail domain of the same name when
-  the server runs those services and the package still has room for them. The plugin sends no separate command for DNS or
-  mail, so what a client gets depends on the server and the package. The IP address is the user's default when none is
-  given.
-- `v-list-users` and `v-list-user` print `NAME`, `PACKAGE`, `ROLE`, `SUSPENDED`, `DISK_QUOTA`, `BANDWIDTH`, `U_DISK` and
+- `v-add-user` takes `USER PASSWORD EMAIL [PACKAGE] [NAME] [LASTNAME]` (the order the plugin sends), and it tests that the user
+  exists (code 4) before it tests the package (code 3), so the retry of a create relies on something the source guarantees.
+  The package defaults to `default`.
+- `v-add-domain USER DOMAIN [IP] [RESTART]` adds the web domain, the DNS zone and the mail domain of the same name, each when
+  `WEB_SYSTEM`, `DNS_SYSTEM` or `MAIL_SYSTEM` is set and the package still has room, and answers code 8 only when none could
+  be added. What a client gets therefore depends on the server and the package. The IP address is the user's default when none
+  is given; `v-add-web-domain` refuses an unknown address (code 3) and a dedicated address of another user (code 10).
+- `v-schedule-letsencrypt-domain USER DOMAIN [ALIASES]` appends `v-add-letsencrypt-domain` to the panel's queue and needs the
+  SSL support to be enabled (code 11 otherwise). `v-add-letsencrypt-domain` itself validates at once and so fails for a
+  domain that does not resolve to the server yet.
+- `v-change-user-shell USER SHELL` takes the base name of a shell from `/etc/shells`; `v-list-sys-shells json` prints them as a
+  JSON array, and `v-list-sys-ips json` prints each address with `OWNER`, `STATUS` (`shared` or `dedicated`) and `NAT`.
+- `v-list-users` and `v-list-user` print `NAME`, `PACKAGE`, `SHELL`, `ROLE`, `SUSPENDED`, `DISK_QUOTA`, `BANDWIDTH`, `U_DISK` and
   `U_BANDWIDTH`, with the counts `U_WEB_DOMAINS`, `WEB_DOMAINS`, `U_MAIL_ACCOUNTS`, `MAIL_ACCOUNTS`, `U_DATABASES` and
   `DATABASES`. `v-list-user-packages` prints `DISK_QUOTA`, `BANDWIDTH`, `WEB_DOMAINS`, `MAIL_ACCOUNTS` and `DATABASES` for each
   package, and `v-list-sys-config` prints `VERSION` under `config`.
-- `v-list-users` takes no offset or key to start after, so the account listing is one page and has no cursor.
+- `v-list-users` takes no offset or key to start after, so the account listing is one page and has no cursor (the doc comment of `ListAccountsAsync` says so, so nobody adds one).
 
 ## Still to check on a real server
 
@@ -96,7 +121,7 @@ server:
   instead of inventing one.
 - A create that is refused after the user was made removes the user again (`v-delete-user`), so the next attempt starts
   clean; if that removal itself fails the call throws, and the retry then finds the user, takes it for its own and adds the
-  missing domain. Both paths are tested against the fake panel.
+  missing domain. Traced in `CreateAccountAsync` and tested against the fake panel (`HestiaCpCreateAccountTests`).
 
 ## Install
 
@@ -122,7 +147,7 @@ Layout:
 ```
 src/Innovayse.Hostpanel.Plugins.HestiaCp/
   Domain/            return codes, address, user and size values
-  Application/       HestiaCpProvisioningPlugin (the entry point), refusal and account mapping, Interfaces/IHestiaCpApi (the port)
+  Application/       HestiaCpProvisioningProvider (the entry point), refusal and account mapping, Interfaces/IHestiaCpApi (the port)
   Infrastructure/    HestiaCpApiClient (one form POST per command), command names, Dtos/ (HestiaCP JSON), Exceptions/
   plugin.json        the manifest shipped in the package
   assets/icon.svg    the plugin icon named by "icon" in plugin.json

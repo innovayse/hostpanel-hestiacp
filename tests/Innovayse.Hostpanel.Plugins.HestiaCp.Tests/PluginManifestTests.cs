@@ -60,9 +60,9 @@ public sealed class PluginManifestTests
                 PluginCapabilities.ProvisioningPanelPackages,
             },
             manifest.Capabilities.ToArray());
-        Assert.True(typeof(IProvisioningPanelPlugin).IsAssignableFrom(typeof(HestiaCpProvisioningPlugin)));
-        Assert.True(typeof(IProvisioningPanelLoginPlugin).IsAssignableFrom(typeof(HestiaCpProvisioningPlugin)));
-        Assert.True(typeof(IProvisioningPanelPackagesPlugin).IsAssignableFrom(typeof(HestiaCpProvisioningPlugin)));
+        Assert.True(typeof(IProvisioningPanelPlugin).IsAssignableFrom(typeof(HestiaCpProvisioningProvider)));
+        Assert.True(typeof(IProvisioningPanelLoginPlugin).IsAssignableFrom(typeof(HestiaCpProvisioningProvider)));
+        Assert.True(typeof(IProvisioningPanelPackagesPlugin).IsAssignableFrom(typeof(HestiaCpProvisioningProvider)));
     }
 
     /// <summary>The server module list is valid and names the module the code serves.</summary>
@@ -90,24 +90,30 @@ public sealed class PluginManifestTests
     {
         var manifest = Load();
 
-        var type = typeof(HestiaCpProvisioningPlugin).Assembly.GetType(manifest.EntryPoint);
+        var type = typeof(HestiaCpProvisioningProvider).Assembly.GetType(manifest.EntryPoint);
 
-        Assert.Equal(typeof(HestiaCpProvisioningPlugin), type);
+        Assert.Equal(typeof(HestiaCpProvisioningProvider), type);
         Assert.True(typeof(IProvisioningPlugin).IsAssignableFrom(type));
     }
 
     /// <summary>
-    /// The plugin has one public constructor the host can satisfy: the transport and a logger, nothing else.
+    /// The plugin has one public constructor the host can satisfy: the configuration, a logger and the transport, the
+    /// three things the host composes for a provisioning plugin.
     /// </summary>
     [Fact]
     public void Plugin_HasOnePublicConstructorTheHostCanSatisfy()
     {
-        var constructor = Assert.Single(typeof(HestiaCpProvisioningPlugin).GetConstructors());
+        var constructor = Assert.Single(typeof(HestiaCpProvisioningProvider).GetConstructors());
 
         var parameters = constructor.GetParameters().Select(parameter => parameter.ParameterType).ToArray();
 
         Assert.Equal(
-            new[] { typeof(IPanelTransport), typeof(Microsoft.Extensions.Logging.ILogger<HestiaCpProvisioningPlugin>) },
+            new[]
+            {
+                typeof(Microsoft.Extensions.Configuration.IConfiguration),
+                typeof(Microsoft.Extensions.Logging.ILogger<HestiaCpProvisioningProvider>),
+                typeof(IPanelTransport),
+            },
             parameters);
     }
 
@@ -115,7 +121,7 @@ public sealed class PluginManifestTests
     [Fact]
     public void Plugin_IsBuiltAgainstSdkThree()
     {
-        var sdk = typeof(HestiaCpProvisioningPlugin).Assembly.GetReferencedAssemblies().Single(
+        var sdk = typeof(HestiaCpProvisioningProvider).Assembly.GetReferencedAssemblies().Single(
             name => name.Name == "Hostpanel.Sdk");
 
         Assert.Equal(3, sdk.Version!.Major);
@@ -125,7 +131,7 @@ public sealed class PluginManifestTests
     [Fact]
     public void Manifest_VersionMatchesTheAssembly()
     {
-        var assemblyVersion = typeof(HestiaCpProvisioningPlugin).Assembly.GetName().Version!;
+        var assemblyVersion = typeof(HestiaCpProvisioningProvider).Assembly.GetName().Version!;
 
         Assert.Equal(
             Version.Parse(Load().Version),
@@ -180,11 +186,28 @@ public sealed class PluginManifestTests
     }
 
     /// <summary>
-    /// The plugin asks the transport for the client of a server (SDK 3.7.0), builds the server address with <c>PanelServerAddress</c> (SDK 3.11.0), and declares the login capability (SDK 3.9.0), so it needs a host that ships the SDK that has all three: 0.9.0, the first host release that ships SDK 3.11.0. An older host would throw a missing type or method error or refuse the manifest.
+    /// The plugin reads <c>PanelCreateAccountContext.ProductOptions</c>, which SDK 3.19.0 adds, so it needs host 0.12.0,
+    /// the first release that fills it, and names the SDK it is built on in <c>sdkPackageVersion</c>. On an older host
+    /// the product options would never arrive and the plugin would silently ignore the products' choices.
     /// </summary>
     [Fact]
-    public void Manifest_MinHostVersion_IsTheFirstHostThatReadsTheDeclaredCapabilities()
+    public void Manifest_MinHostVersion_IsTheFirstHostThatShipsTheSdkTheCodeIsBuiltOn()
     {
-        Assert.Equal("0.9.0", Load().MinHostVersion);
+        var manifest = Load();
+
+        Assert.Equal("0.12.0", manifest.MinHostVersion);
+        Assert.Equal("3.19.0", manifest.SdkPackageVersion);
+    }
+
+    /// <summary>
+    /// The entry class is named like its siblings, <c>&lt;Name&gt;ProvisioningProvider</c>, and builds on the SDK's
+    /// provisioning base class.
+    /// </summary>
+    [Fact]
+    public void Plugin_IsAProvisioningProviderOnTheSdkBase()
+    {
+        Assert.Equal("HestiaCpProvisioningProvider", typeof(HestiaCpProvisioningProvider).Name);
+        Assert.True(typeof(global::Hostpanel.Sdk.Base.ProvisioningProviderBase).IsAssignableFrom(
+                typeof(HestiaCpProvisioningProvider)));
     }
 }
