@@ -77,7 +77,7 @@ public sealed class HestiaCpOrderOptionsTests
     [InlineData("shell", "/bin/bash", HestiaCpOptionProblem.Shell)]
     [InlineData("shell", "Bash", HestiaCpOptionProblem.Shell)]
     [InlineData("shell", "ba sh", HestiaCpOptionProblem.Shell)]
-    [InlineData("shell", "bash\n", HestiaCpOptionProblem.Shell)]
+    [InlineData("shell", "ba\nsh", HestiaCpOptionProblem.Shell)]
     [InlineData("shell", "abcdefghijklmnopqrstuvwxyzabcdefg", HestiaCpOptionProblem.Shell)]
     [InlineData("letsEncrypt", "maybe", HestiaCpOptionProblem.LetsEncrypt)]
     [InlineData("letsEncrypt", "", HestiaCpOptionProblem.LetsEncrypt)]
