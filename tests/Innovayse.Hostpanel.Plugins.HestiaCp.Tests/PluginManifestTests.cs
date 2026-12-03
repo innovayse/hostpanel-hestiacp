@@ -207,6 +207,7 @@ public sealed class PluginManifestTests
     public void Plugin_IsAProvisioningProviderOnTheSdkBase()
     {
         Assert.Equal("HestiaCpProvisioningProvider", typeof(HestiaCpProvisioningProvider).Name);
-        Assert.True(typeof(Hostpanel.Sdk.Base.ProvisioningProviderBase).IsAssignableFrom(typeof(HestiaCpProvisioningProvider)));
+        Assert.True(typeof(global::Hostpanel.Sdk.Base.ProvisioningProviderBase).IsAssignableFrom(
+                typeof(HestiaCpProvisioningProvider)));
     }
 }
